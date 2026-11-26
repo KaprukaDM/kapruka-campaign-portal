@@ -1681,7 +1681,7 @@
         <div class="card">
           <div class="calendar-header">
             <h2 style="margin:0;">🎬 Studio Calendar</h2>
-            <button class="btn btn-success" onclick="openAddExtraContentModal()">➕ Add Extra Content</button>
+            <button class="btn btn-success" id="addExtraContentBtn" style="display:none" onclick="openAddExtraContentModal()">➕ Add Extra Content</button>
           </div>
 
           <!-- Dashboard Stats -->
@@ -2822,6 +2822,8 @@
       }
 
       currentUser = { username: me.username, role: me.role };
+      const addExtraBtn = document.getElementById('addExtraContentBtn');
+      if (addExtraBtn && canAddExtraContent()) addExtraBtn.style.display = '';
 
       // dashboardView: 'none' | 'studio_only' | 'full' — see
       // sql/users_add_dashboard_view.sql. 'none' means this login has no
@@ -4183,7 +4185,7 @@
         addBtn.title = 'Add content to this date';
         addBtn.textContent = '+';
         addBtn.onclick = (e) => { e.stopPropagation(); openAddExtraContentModal(dateStr); };
-        dayDiv.appendChild(addBtn);
+        if (canAddExtraContent()) dayDiv.appendChild(addBtn);
 
         const activeTheme = monthThemes.find(t => dateStr >= t.start_date && dateStr <= t.end_date);
         if (activeTheme) {
@@ -6143,7 +6145,17 @@
     // recognised as covering the week.
     // seasonal (optional) = { key, themeName } does the same for one of the
     // four per-seasonal-theme content types (SEASONAL_THEME_CONTENT_TYPES).
+    // Only these logins may add extra content to the Studio calendar.
+    const EXTRA_CONTENT_USERS = ['fari', 'gothami'];
+    function canAddExtraContent() {
+      return !!(currentUser && EXTRA_CONTENT_USERS.includes(String(currentUser.username || '').toLowerCase()));
+    }
+
     function openAddExtraContentModal(prefillDate = null, fixedSlotKey = null, seasonal = null) {
+      if (!canAddExtraContent()) {
+        alert('Only fari and gothami can add extra content to the Studio calendar.');
+        return;
+      }
       const pageOptions = PAGE_OPTIONS.map(pg => `
         <option value="${pg}">${pg}</option>
       `).join('');
