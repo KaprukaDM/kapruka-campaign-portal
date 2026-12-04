@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Season Audit</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<style>
+  :root {
+    --purple:#422B73; --purple-2:#5e3a8e; --purple-soft:#f1ecfa; --gold:#FFC400;
+    --bg:#f5f3fa; --card:#fff; --text:#1c1730; --muted:#6b6785; --border:#e6e1f0;
+    --green:#15803d; --green-bg:#dcfce7; --amber:#b45309; --amber-bg:#fef3c7; --red:#b91c1c; --red-bg:#fee2e2;
+    --shadow:0 1px 2px rgba(34,20,70,.06), 0 4px 16px rgba(34,20,70,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#120f1d; --card:#1b1730; --text:#ece9f6; --muted:#9d98b8; --border:#312b4d; --purple-soft:#271f45;
+            --green-bg:#12301d; --amber-bg:#3a2a0c; --red-bg:#3b1414; --shadow:none; }
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+  :focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+  .hidden { display:none !important; }
+
+  /* ── top bar ───────────────────────────────────────────── */
+  .topbar { background:linear-gradient(135deg,var(--purple) 0%,#2f1d57 100%); color:#fff; }
+  .topbar-in { max-width:1180px; margin:0 auto; padding:14px 20px; display:flex; align-items:center; gap:14px; }
+  .brandmark { width:38px; height:38px; border-radius:10px; background:#fff; padding:3px; flex:none; }
+  .brand-title { font-weight:700; font-size:17px; letter-spacing:.1px; }
+  .brand-sub { font-size:12px; opacity:.75; }
+  .season-pill { margin-left:auto; display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.12); border-radius:99px; padding:6px 14px 6px 10px; font-size:13px; }
+  #logo { font-size:20px; transition:transform .25s; display:inline-block; } .season-pill:hover #logo { transform:rotate(-14deg) scale(1.15); }
+
+  main { max-width:1180px; margin:0 auto; padding:22px 20px 70px; display:grid; gap:18px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); }
+  .card-pad { padding:22px; }
+  h2 { margin:0; font-size:17px; } h3 { margin:0; font-size:14px; }
+  .muted { color:var(--muted); } .small { font-size:12.5px; }
+
+  /* ── buttons ───────────────────────────────────────────── */
+  .btn { font:inherit; font-weight:600; font-size:14px; border-radius:10px; padding:10px 18px; border:1px solid transparent; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:7px; transition:background .15s, transform .05s; }
+  .btn:active { transform:translateY(1px); }
+  .btn-primary { background:var(--purple); color:#fff; } .btn-primary:hover { background:var(--purple-2); }
+  .btn-ghost { background:transparent; color:var(--purple-2); border-color:var(--border); } .btn-ghost:hover { background:var(--purple-soft); }
+  @media (prefers-color-scheme: dark) { .btn-ghost { color:#cdbcf7; } }
+  .btn-danger { background:transparent; color:var(--red); border-color:transparent; } .btn-danger:hover { background:var(--red-bg); }
+  .btn-sm { padding:6px 12px; font-size:13px; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+
+  /* ── start card ────────────────────────────────────────── */
+  .hero h1 { margin:0 0 4px; font-size:24px; letter-spacing:-.3px; }
+  .hero p { margin:0 0 18px; }
+  .field-row { display:grid; grid-template-columns:230px 1fr; gap:12px; }
+  @media (max-width:760px) { .field-row { grid-template-columns:1fr; } }
+  label.f { display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:5px; text-transform:uppercase; letter-spacing:.4px; }
+  input[type=text], input[type=url] { width:100%; padding:11px 13px; border:1px solid var(--border); border-radius:10px; font:inherit; font-size:14px; background:var(--bg); color:var(--text); }
+  input:focus { outline:none; border-color:var(--purple-2); box-shadow:0 0 0 3px var(--purple-soft); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 4px; }
+  .chip { font:inherit; font-size:13px; padding:6px 12px; border-radius:99px; border:1px solid var(--border); background:var(--card); color:var(--text); cursor:pointer; }
+  .chip:hover { border-color:var(--purple-2); background:var(--purple-soft); }
+  .start-row { display:flex; align-items:center; gap:14px; margin-top:16px; flex-wrap:wrap; }
+
+  details.covers { margin-top:18px; border-top:1px solid var(--border); padding-top:14px; }
+  details.covers summary { cursor:pointer; font-weight:600; font-size:14px; color:var(--purple-2); list-style:none; }
+  details.covers summary::-webkit-details-marker { display:none; }
+  details.covers summary::before { content:'▸ '; } details.covers[open] summary::before { content:'▾ '; }
+  .cover-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-top:12px; }
+  .cover-col { background:var(--bg); border-radius:12px; padding:12px 14px; }
+  .cover-col h3 { font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--purple-2); margin-bottom:6px; }
+  @media (prefers-color-scheme: dark) { .cover-col h3 { color:#cdbcf7; } }
+  .cover-col li { font-size:13px; margin:3px 0; } .cover-col ul { margin:0; padding-left:16px; }
+
+  /* ── live card ─────────────────────────────────────────── */
+  .live-head { display:flex; align-items:center; gap:12px; padding:18px 22px 0; flex-wrap:wrap; }
+  .live-title { display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px; }
+  .live-title .ic { font-size:24px; }
+  .grow { flex:1; }
+  .badge { display:inline-flex; align-items:center; gap:6px; padding:3px 11px; border-radius:99px; font-size:12px; font-weight:700; text-transform:capitalize; }
+  .badge::before { content:''; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .badge.running { background:var(--amber-bg); color:var(--amber); } .badge.running::before { animation:pulse 1s infinite; }
+  .badge.done { background:var(--green-bg); color:var(--green); }
+  .badge.failed, .badge.interrupted { background:var(--red-bg); color:var(--red); }
+  .progress-wrap { padding:14px 22px 0; }
+  .bar { height:10px; border-radius:99px; background:var(--purple-soft); overflow:hidden; display:flex; }
+  .bar > i { display:block; height:100%; transition:width .6s ease; }
+  .bar .b-done { background:var(--green); } .bar .b-part { background:#f0b429; }
+  .now-banner { margin:14px 22px 0; padding:11px 14px; border-radius:12px; background:var(--purple-soft); font-size:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .now-banner b { color:var(--purple-2); } @media (prefers-color-scheme: dark) { .now-banner b { color:#cdbcf7; } }
+  .groups { display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:14px; padding:16px 22px 6px; }
+  .group h3 { font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); margin-bottom:7px; }
+  .ck { display:flex; gap:10px; align-items:flex-start; padding:7px 10px; border-radius:10px; font-size:13.5px; margin-bottom:5px; border:1px solid transparent; }
+  .ck .st { width:20px; height:20px; border-radius:50%; flex:none; display:grid; place-items:center; font-size:11px; font-weight:800; margin-top:1px; }
+  .ck small { display:block; color:var(--muted); font-size:12px; margin-top:1px; font-weight:400; }
+  .ck.done .st { background:var(--green-bg); color:var(--green); }
+  .ck.partial .st { background:var(--amber-bg); color:var(--amber); }
+  .ck.now { background:var(--purple-soft); border-color:var(--purple-2); font-weight:600; }
+  .ck.now .st { background:var(--purple-2); color:#fff; animation:pulse 1s infinite; }
+  .ck.next { color:var(--muted); } .ck.next .st { border:2px solid var(--border); }
+  .ck.skipped { color:var(--muted); } .ck.skipped .st { background:var(--red-bg); color:var(--red); }
+  @keyframes pulse { 50% { opacity:.45; } }
+  details.activity { margin:6px 22px 20px; border-top:1px solid var(--border); padding-top:12px; }
+  details.activity summary { cursor:pointer; font-size:13px; font-weight:600; color:var(--muted); }
+  #feed { max-height:260px; overflow:auto; font-size:12.5px; display:grid; gap:5px; margin-top:10px; }
+  .ev { padding:6px 10px; border-radius:8px; background:var(--bg); white-space:pre-wrap; word-break:break-word; }
+  .ev.tool { color:var(--muted); font-family:ui-monospace,Consolas,monospace; font-size:11.5px; }
+  .ev.say { background:var(--purple-soft); } .ev.result.error { color:var(--red); }
+
+  /* ── report ────────────────────────────────────────────── */
+  .report-bar { display:flex; align-items:center; gap:10px; padding:16px 22px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  #report { padding:8px 28px 28px; font-size:14.5px; line-height:1.6; overflow-x:auto; }
+  #report h1 { font-size:24px; } #report h1,#report h2,#report h3 { color:var(--purple-2); line-height:1.25; }
+  @media (prefers-color-scheme: dark) { #report h1,#report h2,#report h3 { color:#cdbcf7; } }
+  #report h2 { margin-top:30px; padding-bottom:6px; border-bottom:2px solid var(--purple-soft); }
+  #report table { border-collapse:collapse; margin:12px 0; font-size:13px; width:100%; display:block; overflow-x:auto; }
+  #report th { background:var(--purple); color:#fff; text-align:left; padding:7px 10px; }
+  #report td { border-bottom:1px solid var(--border); padding:6px 10px; vertical-align:top; }
+  #report code { background:var(--purple-soft); padding:1px 6px; border-radius:5px; font-size:12.5px; }
+  #report img { max-width:100%; border:1px solid var(--border); border-radius:12px; cursor:zoom-in; display:block; margin:10px 0; }
+  #report blockquote { border-left:4px solid var(--purple-2); background:var(--purple-soft); margin:12px 0; padding:8px 16px; border-radius:0 10px 10px 0; }
+
+  /* ── past runs ─────────────────────────────────────────── */
+  .runs-head { display:flex; align-items:center; padding:18px 22px 10px; }
+  .run { display:flex; align-items:center; gap:14px; padding:14px 22px; border-top:1px solid var(--border); flex-wrap:wrap; }
+  .run-ic { font-size:26px; width:40px; text-align:center; }
+  .run-main { flex:1; min-width:200px; }
+  .run-name { font-weight:700; } .run-meta { font-size:12.5px; color:var(--muted); }
+  .run-prog { width:150px; } .run-prog .bar { height:7px; margin-bottom:4px; }
+  .run-actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .empty { padding:36px 22px 40px; text-align:center; color:var(--muted); border-top:1px solid var(--border); }
+  .empty .big { font-size:38px; margin-bottom:6px; }
+
+  /* ── modal + toast + lightbox ──────────────────────────── */
+  .overlay { position:fixed; inset:0; background:rgba(15,10,30,.55); display:grid; place-items:center; z-index:50; padding:20px; }
+  .modal { background:var(--card); border-radius:16px; padding:24px; max-width:420px; width:100%; box-shadow:0 20px 60px rgba(0,0,0,.35); }
+  .modal h3 { font-size:17px; margin-bottom:8px; } .modal p { margin:0 0 18px; color:var(--muted); font-size:14px; }
+  .modal .row { display:flex; gap:10px; justify-content:flex-end; }
+  .btn-red { background:var(--red); color:#fff; }
+  #toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:#1c1730; color:#fff; padding:11px 18px; border-radius:12px; font-size:14px; z-index:60; box-shadow:0 8px 30px rgba(0,0,0,.3); max-width:90vw; }
+  #toast.err { background:var(--red); }
+  #lightbox { cursor:zoom-out; } #lightbox img { max-width:94vw; max-height:92vh; border-radius:10px; }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+
+<div class="topbar"><div class="topbar-in">
+  <img class="brandmark" src="/kapruka-logo.jpg" id="brandImg" alt="Kapruka">
+  <div><div class="brand-title">Season Audit</div><div class="brand-sub">Kapruka · website, SEO &amp; search readiness</div></div>
+  <div class="season-pill" title="The icon follows the season you are auditing"><span id="logo">🎃</span><span id="pillText">Halloween</span></div>
+</div></div>
+
+<main>
+  <!-- local runner offline (hosted page only) -->
+  <section class="card card-pad hidden" id="offlineCard" style="border-color:var(--amber)">
+    <h2>⚠ The local runner isn't running</h2>
+    <p class="muted" style="margin:6px 0 12px">Automated audits run with Claude Code <b>on your own laptop</b>, never on a server. This page is only the screen, so it needs the small runner started on this laptop:</p>
+    <ol class="small" style="margin:0 0 12px 18px;line-height:1.7">
+      <li>On the laptop where Claude Code is installed, double-click <code>start-season-audit.bat</code> (in the <code>season-audit</code> folder).</li>
+      <li>Leave its window open, then press <b>Retry</b> below.</li>
+      <li>If Chrome asks to allow <i>access to apps and services on your device / local network</i>, choose <b>Allow</b>.</li>
+    </ol>
+    <button class="btn btn-primary btn-sm" id="retryRunner">↻ Retry</button>
+  </section>
+
+  <!-- START -->
+  <section class="card card-pad hero" id="startCard">
+    <h1>Audit a season in one run</h1>
+    <p class="muted">Enter the season and its landing page. The audit checks the page, sub-pages, keywords and rankings, search, out-of-stock handling, hygiene and speed, then builds a Kapruka PDF report.</p>
+    <form id="runForm" autocomplete="off">
+      <div class="field-row">
+        <div><label class="f" for="season">Season</label><input id="season" type="text" placeholder="e.g. Halloween" required></div>
+        <div><label class="f" for="url">Season page link</label><input id="url" type="url" placeholder="https://www.kapruka.com/online/halloween" required></div>
+      </div>
+      <div style="margin-top:12px"><label class="f" for="words">Seasonal words <span style="font-weight:400;text-transform:none">(optional)</span></label>
+        <input id="words" type="text" placeholder="e.g. spooky, trick or treat, ghosts, boooo, mj thriller"></div>
+      <div class="chips" id="chips" aria-label="Quick pick a season"></div>
+      <div class="small muted" id="urlHint">Quick-pick a season to fill the link, then check that the link opens the right page.</div>
+      <div class="start-row">
+        <button class="btn btn-primary" id="runBtn" type="submit">▶ Start audit</button>
+        <span class="small muted">Takes about 15–40 minutes. It runs on this PC through the Claude CLI and resumes itself if the connection drops.</span>
+      </div>
+    </form>
+    <details class="covers"><summary id="coverSummary">What gets checked</summary><div class="cover-grid" id="coverGrid"></div></details>
+  </section>
+
+  <!-- LIVE -->
+  <section class="card hidden" id="liveCard" aria-live="polite">
+    <div class="live-head">
+      <div class="live-title"><span class="ic" id="liveIcon">🎃</span><span id="liveName">Halloween</span></div>
+      <span id="liveStatus" class="badge running">running</span>
+      <span class="small muted" id="elapsed"></span>
+      <span class="grow"></span>
+      <button class="btn btn-ghost btn-sm" id="stopBtn">■ Stop</button>
+    </div>
+    <div class="progress-wrap">
+      <div class="bar"><i class="b-done" id="barDone" style="width:0"></i><i class="b-part" id="barPart" style="width:0"></i></div>
+      <div class="small muted" style="margin-top:6px" id="progText"></div>
+    </div>
+    <div class="now-banner" id="nowBanner"></div>
+    <div class="groups" id="groups"></div>
+    <details class="activity"><summary>Activity log</summary><div id="feed"></div></details>
+  </section>
+
+  <!-- REPORT -->
+  <section class="card hidden" id="reportCard">
+    <div class="report-bar">
+      <h2>Report</h2><span class="small muted" id="reportTitle"></span><span class="grow"></span>
+      <a class="btn btn-primary btn-sm" id="pdfBtn" href="#">⬇ Download PDF</a>
+      <a class="btn btn-ghost btn-sm" id="logBtn" href="#" target="_blank">Audit log</a>
+      <button class="btn btn-ghost btn-sm" id="closeReport">Close</button>
+    </div>
+    <div id="report"></div>
+  </section>
+
+  <!-- RUNS -->
+  <section class="card">
+    <div class="runs-head"><h2>Past runs</h2></div>
+    <div id="runs"></div>
+  </section>
+</main>
+
+<div id="toast" class="hidden"></div>
+<div id="lightbox" class="overlay hidden"><img alt=""></div>
+<div id="confirmOv" class="overlay hidden"><div class="modal" role="dialog" aria-modal="true">
+  <h3>Delete this run?</h3><p id="confirmText"></p>
+  <div class="row"><button class="btn btn-ghost" id="confirmNo">Cancel</button><button class="btn btn-red" id="confirmYes">Delete permanently</button></div>
+</div></div>
+
+<script>
+// Served by the local runner itself -> same-origin calls. Hosted at pricelens.lanka.info/season/ ->
+// the page is only the screen: every call goes to the runner on THIS laptop (Claude CLI never runs on a server).
+const LOCAL_RUNNER = 'http://127.0.0.1:8096';
+const HOSTED = !['localhost', '127.0.0.1'].includes(location.hostname);
+const API = HOSTED ? LOCAL_RUNNER : '';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let current = null, currentRun = null, es = null, poll = null, tick = null, runsCache = [];
+
+// ── toast ───────────────────────────────────────────────────────────────
+if (HOSTED) { const bi = document.getElementById('brandImg'); if (bi) { bi.src = API + '/kapruka-logo.jpg'; bi.onerror = () => { bi.style.visibility = 'hidden'; }; } }
+let toastT;
+function toast(msg, err = false) {
+  const t = $('toast'); t.textContent = msg; t.className = err ? 'err' : ''; clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.add('hidden'), 5000);
+}
+
+// ── seasonal logo ───────────────────────────────────────────────────────
+const SEASON_ICONS = [
+  [/halloween/i, '🎃'], [/christmas|xmas/i, '🎄'], [/avurudu|avurudhu|new year|sinhala|tamil/i, '🌼'],
+  [/valentine/i, '❤️'], [/deepavali|diwali/i, '🪔'], [/vesak|poson|buddh/i, '🏮'], [/ramazan|ramadan|eid|hajj/i, '🌙'],
+  [/mother/i, '💐'], [/father/i, '👔'], [/easter/i, '🐣'], [/black friday|cyber|sale/i, '🏷️'],
+  [/teacher|boss|children|women|smile|vegan|food/i, '⭐'],
+];
+function timeOfYear() {
+  const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+  if ((m === 10 && day >= 15) || (m === 11 && day <= 1)) return ['🎃', 'Halloween'];
+  if (m === 12 || (m === 11 && day > 15)) return ['🎄', 'Christmas'];
+  if (m === 4 && day <= 20) return ['🌼', 'Avurudu'];
+  if (m === 2 && day <= 14) return ['❤️', "Valentine's Day"];
+  if (m === 11) return ['🪔', 'Deepavali'];
+  return ['🛍️', 'Season audit'];
+}
+function iconFor(season) { const h = SEASON_ICONS.find(([re]) => re.test(season || '')); return h ? h[1] : (season && season.trim() ? '🛍️' : null); }
+let latestSeason = '';
+function refreshLogo() {
+  const typed = $('season').value.trim(), s = typed || latestSeason;
+  const [ti, tn] = timeOfYear();
+  const icon = iconFor(s) || ti, name = s || tn;
+  $('logo').textContent = icon; $('pillText').textContent = name;
+  let link = document.querySelector('link[rel=icon]');
+  if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
+  link.href = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${icon}</text></svg>`);
+}
+
+// ── start form ──────────────────────────────────────────────────────────
+// Season page addresses on kapruka.com that really exist (checked 20 Oct 2026). For any other season the link is left
+// empty on purpose: the site answers a made-up address with the homepage, so a guessed link would audit the wrong page.
+const SEASON_PAGES = { 'halloween': 'halloween', 'christmas': 'christmas', 'new year': 'newyear', "valentine's day": 'valentine',
+  'deepavali': 'diwali', 'easter': 'easter', 'ramadan': 'ramadan', 'world boss day': 'world_boss_day' };
+const QUICK = ['Halloween', 'Christmas', "Valentine's Day", 'Deepavali', 'Easter', 'Ramadan', 'New Year', 'Avurudu', 'Vesak', 'Black Friday'];
+let urlTouched = false, forceNext = false;
+function suggestUrl() {
+  if (urlTouched) return;
+  const k = $('season').value.trim().toLowerCase();
+  $('url').value = SEASON_PAGES[k] ? `https://www.kapruka.com/online/${SEASON_PAGES[k]}` : '';
+  $('urlHint').textContent = (k && !SEASON_PAGES[k]) ? 'No standard page address known for this season - open its page on kapruka.com and paste the link.'
+    : 'Quick-pick a season to fill the link, then check that the link opens the right page.';
+}
+let linkT;
+async function checkLink() {
+  clearTimeout(linkT);
+  const season = $('season').value.trim(), url = $('url').value.trim();
+  if (!season || !url) return;
+  linkT = setTimeout(async () => {
+    try {
+      const j = await (await fetch(`${API}/api/check-link?season=${encodeURIComponent(season)}&url=${encodeURIComponent(url)}`)).json();
+      $('urlHint').textContent = (j.level === 'ok' ? '\u2714 ' : '\u26a0 ') + j.message;
+      $('urlHint').style.color = j.level === 'ok' ? 'var(--green)' : j.level === 'block' ? 'var(--red)' : 'var(--amber)';
+    } catch (e) {}
+  }, 500);
+}
+$('chips').innerHTML = QUICK.map(q => `<button type="button" class="chip" data-q="${esc(q)}">${iconFor(q)} ${esc(q)}</button>`).join('');
+$('chips').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; urlTouched = false; $('season').value = b.dataset.q; suggestUrl(); refreshLogo(); checkLink(); $('url').focus(); };
+$('season').addEventListener('input', () => { suggestUrl(); refreshLogo(); checkLink(); });
+$('url').addEventListener('input', () => { urlTouched = true; forceNext = false; checkLink(); });
+
+fetch(API + '/api/checks').then(r => r.json()).then(gs => {
+  $('coverSummary').textContent = `What gets checked (${gs.reduce((n, g) => n + g.checks.length, 0)} checks)`;
+  $('coverGrid').innerHTML = gs.map(g => `<div class="cover-col"><h3>${esc(g.group)}</h3><ul>${g.checks.map(c => `<li>${esc(c.label)}</li>`).join('')}</ul></div>`).join('');
+}).catch(() => {});
+
+$('runForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const res = await fetch(API + '/api/runs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ season: $('season').value, season_url: $('url').value, words: $('words').value, force: forceNext }) });
+  const j = await res.json();
+  if (res.status === 409) { forceNext = true; return toast(j.detail, true); }
+  if (!res.ok) return toast(j.detail || 'Could not start the audit', true);
+  forceNext = false;
+  await loadRuns(); watch(j.id);
+};
+
+// ── live view ───────────────────────────────────────────────────────────
+const MARK = { done: '✓', partial: '◐', now: '▶', next: '', skipped: '✕' };
+function fmtElapsed(ms) { ms = Math.max(0, ms); const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60; return m ? `${m}m ${String(s).padStart(2, '0')}s` : `${s}s`; }
+function startTick() {
+  clearInterval(tick);
+  const upd = () => { if (currentRun && currentRun.started) $('elapsed').textContent = '· ' + fmtElapsed(Date.now() - new Date(currentRun.started.replace(' ', 'T')).getTime()); };
+  upd(); tick = setInterval(upd, 1000);
+}
+function addEvent(e) {
+  const d = document.createElement('div');
+  d.className = 'ev ' + e.kind + (e.error ? ' error' : '');
+  d.textContent = (e.kind === 'tool' ? '▸ ' : '') + e.text;
+  $('feed').appendChild(d); $('feed').scrollTop = $('feed').scrollHeight;
+}
+function setStatus(s) {
+  const b = $('liveStatus'); b.textContent = s; b.className = 'badge ' + s;
+  $('stopBtn').classList.toggle('hidden', s !== 'running');
+  $('runBtn').disabled = s === 'running';
+}
+async function refreshChecks(id) {
+  try {
+    const j = await (await fetch(`${API}/api/runs/${id}/checks`)).json();
+    const total = j.checks.length, n = (s) => j.checks.filter(c => c.state === s).length;
+    $('barDone').style.width = (n('done') / total * 100) + '%';
+    $('barPart').style.width = (n('partial') / total * 100) + '%';
+    $('progText').textContent = `${n('done')} of ${total} checks done` + (n('partial') ? ` · ${n('partial')} partly` : '') + (!j.running && n('skipped') ? ` · ${n('skipped')} not reached` : '');
+    const now = j.checks.find(c => c.state === 'now'), next = j.checks.find(c => c.state === 'next');
+    $('nowBanner').classList.toggle('hidden', !j.running && !now);
+    $('nowBanner').innerHTML = j.running
+      ? `<span>▶ <b>Auditing now:</b> ${esc(now ? now.label : 'starting up…')}</span>${next ? `<span class="muted">· Up next: ${esc(next.label)}</span>` : ''}`
+      : '';
+    const order = [...new Set(j.checks.map(c => c.group))];
+    $('groups').innerHTML = order.map(g => `<div class="group"><h3>${esc(g)}</h3>${j.checks.filter(c => c.group === g).map(c =>
+      `<div class="ck ${c.state}"><span class="st">${MARK[c.state]}</span><span>${esc(c.label)}${c.note ? `<small>${esc(c.note)}</small>` : ''}</span></div>`).join('')}</div>`).join('');
+  } catch (e) {}
+}
+function watch(id) {
+  current = id; currentRun = runsCache.find(r => r.id === id) || { season: '', started: '' };
+  $('liveCard').classList.remove('hidden'); $('reportCard').classList.add('hidden');
+  $('liveIcon').textContent = iconFor(currentRun.season) || '🛍️'; $('liveName').textContent = currentRun.season || 'Audit';
+  $('feed').innerHTML = ''; setStatus('running'); startTick();
+  clearInterval(poll); refreshChecks(id); poll = setInterval(() => refreshChecks(id), 3000);
+  if (es) es.close();
+  es = new EventSource(`${API}/api/runs/${id}/stream`);
+  es.onmessage = (m) => addEvent(JSON.parse(m.data));
+  es.addEventListener('end', async (m) => {
+    es.close(); clearInterval(poll); clearInterval(tick);
+    const s = JSON.parse(m.data).status; setStatus(s);
+    await refreshChecks(id); await loadRuns();
+    if (s === 'done') showReport(id); else toast('The run stopped before finishing. You can resume it from Past runs.', true);
+  });
+  es.onerror = () => { es.close(); };
+  $('liveCard').scrollIntoView({ block: 'start' });
+}
+$('stopBtn').onclick = () => current && fetch(`${API}/api/runs/${current}/stop`, { method: 'POST' });
+
+// ── report ──────────────────────────────────────────────────────────────
+async function showReport(id) {
+  const r = await fetch(`${API}/api/runs/${id}/report`);
+  if (!r.ok) return toast('No report was written for this run.', true);
+  $('report').innerHTML = marked.parse(await r.text()).replace(/src="screenshots\//g, `src="${API}/api/runs/${id}/screenshots/`);
+  const run = runsCache.find(x => x.id === id);
+  $('reportTitle').textContent = run ? `${run.season} · ${run.started}` : id;
+  $('pdfBtn').href = `${API}/api/runs/${id}/pdf`; $('logBtn').href = `${API}/api/runs/${id}/log`;
+  $('reportCard').classList.remove('hidden'); $('reportCard').scrollIntoView({ block: 'start' });
+}
+$('closeReport').onclick = () => $('reportCard').classList.add('hidden');
+$('report').addEventListener('click', (e) => { if (e.target.tagName === 'IMG') { $('lightbox').querySelector('img').src = e.target.src; $('lightbox').classList.remove('hidden'); } });
+$('lightbox').onclick = () => $('lightbox').classList.add('hidden');
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('lightbox').classList.add('hidden'); $('confirmOv').classList.add('hidden'); } });
+
+// ── runs list ───────────────────────────────────────────────────────────
+function confirmDelete(text) {
+  return new Promise((resolve) => {
+    $('confirmText').textContent = text; $('confirmOv').classList.remove('hidden'); $('confirmNo').focus();
+    const done = (v) => { $('confirmOv').classList.add('hidden'); $('confirmYes').onclick = $('confirmNo').onclick = null; resolve(v); };
+    $('confirmYes').onclick = () => done(true); $('confirmNo').onclick = () => done(false);
+  });
+}
+async function loadRuns() {
+  runsCache = await (await fetch(API + '/api/runs')).json();
+  latestSeason = (runsCache[0] || {}).season || ''; refreshLogo();
+  if (!runsCache.length) {
+    $('runs').innerHTML = `<div class="empty"><div class="big">📋</div><b>No audits yet</b><div class="small">Pick a season above and start your first audit. Finished reports and PDFs will appear here.</div></div>`;
+    return;
+  }
+  $('runs').innerHTML = runsCache.map(r => {
+    const p = r.progress || { done: 0, partial: 0, total: 18 };
+    const acts = [
+      r.status === 'running' ? `<button class="btn btn-ghost btn-sm" data-watch="${r.id}">Watch live</button>` : '',
+      r.status === 'done' ? `<button class="btn btn-primary btn-sm" data-report="${r.id}">View report</button><a class="btn btn-ghost btn-sm" href="${API}/api/runs/${r.id}/pdf">PDF</a>` : '',
+      ['failed', 'interrupted'].includes(r.status) ? `<button class="btn btn-primary btn-sm" data-resume="${r.id}">↻ Resume</button>` : '',
+      r.status !== 'running' ? `<a class="btn btn-ghost btn-sm" href="${API}/api/runs/${r.id}/log" target="_blank">Log</a><button class="btn btn-danger btn-sm" data-del="${r.id}" data-label="${esc(r.season)} · ${esc(r.started)}">Delete</button>` : '',
+    ].join('');
+    return `<div class="run">
+      <div class="run-ic">${iconFor(r.season) || '🛍️'}</div>
+      <div class="run-main"><div class="run-name">${esc(r.season)} <span class="badge ${r.status}">${r.status}</span></div>
+        <div class="run-meta">${esc(r.started)}${r.resumed ? ` · resumed ${r.resumed}×` : ''}</div></div>
+      <div class="run-prog"><div class="bar"><i class="b-done" style="width:${p.done / p.total * 100}%"></i><i class="b-part" style="width:${p.partial / p.total * 100}%"></i></div>
+        <div class="run-meta">${p.done}/${p.total} checks</div></div>
+      <div class="run-actions">${acts}</div></div>`;
+  }).join('');
+}
+$('runs').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.report) return showReport(b.dataset.report);
+  if (b.dataset.watch) return watch(b.dataset.watch);
+  if (b.dataset.resume) {
+    const res = await fetch(`${API}/api/runs/${b.dataset.resume}/resume`, { method: 'POST' }), j = await res.json();
+    if (!res.ok) return toast(j.detail || 'Could not resume', true);
+    await loadRuns(); return watch(j.id);
+  }
+  if (b.dataset.del) {
+    if (!await confirmDelete(`${b.dataset.label}\n\nIts report, PDF, screenshots and log will be removed. This cannot be undone.`)) return;
+    const res = await fetch(`${API}/api/runs/${b.dataset.del}`, { method: 'DELETE' });
+    if (!res.ok) return toast((await res.json()).detail || 'Could not delete', true);
+    if (current === b.dataset.del) { $('liveCard').classList.add('hidden'); $('reportCard').classList.add('hidden'); current = null; }
+    toast('Run deleted'); loadRuns();
+  }
+});
+
+
+// ── is the local runner reachable? (hosted page only) ───────────────────
+async function checkRunner() {
+  if (!HOSTED) return true;
+  let ok = false;
+  try { const r = await fetch(API + '/api/health', { signal: AbortSignal.timeout(2500) }); ok = r.ok && (await r.json()).ok; } catch (e) {}
+  $('offlineCard').classList.toggle('hidden', ok);
+  $('runBtn').disabled = !ok;
+  return ok;
+}
+$('retryRunner').onclick = async () => { if (await checkRunner()) { loadRuns(); toast('Local runner found'); } else toast('Still not reachable - is start-season-audit.bat running?', true); };
+
+refreshLogo();
+checkRunner().then((up) => { if (up) loadRuns().then(() => { const r = runsCache.find(x => x.status === 'running'); if (r) watch(r.id); }); });
+</script>
+</body>
+</html>
