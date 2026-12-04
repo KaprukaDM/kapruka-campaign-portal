@@ -130,7 +130,7 @@ def to_markdown(r: dict, run_dir: Path) -> str:
         o += [f"## Last Christmas sales trend\n", f"{st.get('total_units', 0):,} Christmas units across {st.get('products', 0)} products (units only; {st.get('excluded_units', 0):,} non-Christmas units excluded). {cut(st.get('note', ''), 120)}\n",
               table(["Theme", "Units", "Share"], [[t.get("theme"), f"{t.get('units', 0):,}", f"{t.get('share_pct', 0)}%"] for t in st.get("themes", [])]),
               table(["Period", "Units"], [[t.get("period"), f"{t.get('units', 0):,}"] for t in st.get("trend", [])]),
-              table(["Top product", "Theme", "Units"], [[p.get("name"), p.get("theme"), f"{p.get('units', 0):,}"] for p in st.get("top_products", [])])]
+              table(["Top product", "Theme", "Units last Christmas", "Still live?"], [[p.get("name"), p.get("theme"), f"{p.get('units', 0):,}", p.get("status", "-")] for p in st.get("top_products", [])])]
         o += [f"- {cut(a, 160)}" for a in st.get("actions", [])] + [""]
     if r.get("product_order"):
         o += ["## Product order on sub-category pages\n", table(["Page", "First products", "Problem", "Fix"],
@@ -320,7 +320,7 @@ def to_html(r: dict, run_dir: Path, season: str, url: str, started: str, logo_ur
         out.append("<h2>Last Christmas sales trend</h2>" + f'<div class="why">{st.get("total_units", 0):,} Christmas units across {st.get("products", 0)} products (units only; {st.get("excluded_units", 0):,} non-Christmas excluded). {esc(cut(st.get("note", ""), 120))}</div>')
         out.append(_tbl(["Theme", "Units", "Share"], [[t.get("theme"), f"{t.get('units', 0):,}", f"{t.get('share_pct', 0)}%"] for t in st.get("themes", [])], num_cols=(1, 2)))
         out.append(_tbl(["Period", "Units"], [[t.get("period"), f"{t.get('units', 0):,}"] for t in st.get("trend", [])], num_cols=(1,)))
-        out.append(_tbl(["Top product", "Theme", "Units"], [[p.get("name"), p.get("theme"), f"{p.get('units', 0):,}"] for p in st.get("top_products", [])], num_cols=(2,)))
+        out.append(_tbl(["Top product", "Theme", "Units last Christmas", "Still live?"], [[p.get("name"), p.get("theme"), f"{p.get('units', 0):,}", p.get("status", "-")] for p in st.get("top_products", [])], num_cols=(2,)))
         out.append("<ul>" + "".join(f"<li>{esc(cut(a, 160))}</li>" for a in st.get("actions", [])) + "</ul>")
     if r.get("product_order"):
         out.append("<h2>Product order on sub-category pages</h2>" + _tbl(["Page", "First products", "Problem", "Fix"],

@@ -222,6 +222,9 @@ Run from this folder:
 `python ../../tools/christmas_sales_report.py ../../reports/christmas-sales-{sales_start}_{sales_end}` (filters to Christmas products, groups them into themes, builds the trend).
 Read the generated `christmas_report.json` and report: total Christmas units and product count; the theme split (Cakes, Chocolates, Hampers, Home & decor, Toys, Cards, etc.);
 the trend by period (early season, ramp-up, 15-21 Dec, 22-25 Dec, after Christmas) and the share of units sold 22-25 Dec; the top 10 products with their themes.
+Then check which of last Christmas's top sellers are still live: `python ../../tools/ninja_live_check.py ../../reports/christmas-sales-{sales_start}_{sales_end}` (pulls the last 30 days of sales for the top 50 and writes live_check.json).
+Report each top seller's status: "selling" (sold recently with stock), "sold out" (sold recently, stock 0 on the last sale), or "no recent sales" (may be delisted or off-season: say that it needs a check of the product page on kapruka.com). Say that the stock signal comes from Ninja's sales report and is not a live page check.
+Then, as its own check (check id: not_seen_year), find last Christmas's products NOT seen this year: `python ../../tools/ninja_live_check.py ../../reports/christmas-sales-{sales_start}_{sales_end} --since {_ly + 1}-01-01` (pulls every day of this year so far for all last-Christmas products; a few minutes, use a long timeout) writes not_seen_since.json. Report how many products sold last Christmas and how many have had no sales this year, the top 15 of those by last-Christmas units (name, theme, units), and that each needs a product-page check on kapruka.com before it is treated as delisted.
 Say plainly that the figures are units only (Ninja gives no selling price), that names are truncated, and how many units were excluded as non-Christmas. Then turn the trend into
 checklist actions: which themes to push earlier (before 15 Dec), which to stock deeper, and which top products to feature on the season page. Report as `sales_trend` in report.json.
 If the pull fails (login or Ninja unreachable), say so and mark the check not_checked with the error.
@@ -305,7 +308,8 @@ are done (or as many as you could do), and say DONE.
                     "generic_anchors":0, "lowest_inbound":[ {{"page":"url", "inbound":0}} ]}},
   "product_order": [ {{"page":"url", "first_products":["first 5 product names"], "problem":"max 15 words", "fix":"max 15 words - proposed order or sort option", "shot":"screenshots/xxx.png or null"}} ],
   "sales_trend": {{"total_units":0, "products":0, "excluded_units":0, "themes":[{{"theme":"", "units":0, "share_pct":0.0}}],
-                  "trend":[{{"period":"", "units":0}}], "top_products":[{{"name":"", "theme":"", "units":0}}], "actions":["max 20 words each, 2-4 items"], "note":"units only, names truncated"}},
+                  "trend":[{{"period":"", "units":0}}], "top_products":[{{"name":"", "theme":"", "units":0, "status":"selling|sold out|no recent sales"}}], "live_summary":{{"selling":0, "sold out":0, "no recent sales":0}}, "actions":["max 20 words each, 2-4 items"], "note":"units only, names truncated"}},
+  "not_seen_this_year": {{"last_christmas_products":0, "not_seen_since":0, "since":"YYYY-01-01", "top":[{{"name":"", "theme":"", "units_last_christmas":0}}], "note":"max 25 words: needs a kapruka.com page check before treated as delisted"}},
   "content_ideas": [ {{"rank":1, "format":"image post|carousel|story|reel cover|product image set|page|faq", "image":"max 15 words: what is shown and text on it", "hook":"max 12 words", "target":"query or product", "evidence":"number + source", "link_to":"URL"}} ],
   "could_not_check": [ {{"item":"", "why":"max 15 words", "fix":"max 15 words - what to do so it works next time"}} ]
 }}
@@ -507,6 +511,7 @@ CHECKS = [
     ("kw_bing", "Keyword rankings on Bing"),
     ("content_ideas", "Top content ideas to create, from the audit data"),
     ("sales_trend", "Last Christmas sales trend by product and theme (Christmas only)"),
+    ("not_seen_year", "Last Christmas products not sold this year (not seen since 1 Jan)"),
     ("kw_countries", "Rankings in other countries (US/UK/AU/CA/UAE) + country storefronts"),
     ("app_logo", "App / mobile logo changes with the season"),
     ("page_seo", "Season page + sub-pages: H1 and meta description SEO"),
@@ -529,7 +534,7 @@ CHECKS = [
 
 # How the UI groups the checks (order matters - it is the order they are shown in).
 CHECK_GROUPS = [
-    ("Keywords & content", ["music", "kw_gsc", "kw_ads", "kw_bing", "kw_countries", "copy_hashtags", "content_ideas", "sales_trend"]),
+    ("Keywords & content", ["music", "kw_gsc", "kw_ads", "kw_bing", "kw_countries", "copy_hashtags", "content_ideas", "sales_trend", "not_seen_year"]),
     ("Season page", ["app_logo", "page_seo", "fold", "subcat_top", "subcat_order", "cat_order", "seo_profiles", "seo_profile_rank", "internal_links"]),
     ("Search", ["search_live", "search_suggest"]),
     ("Stock & similar items", ["oos_ga4", "oos_similar", "similar_instock"]),
