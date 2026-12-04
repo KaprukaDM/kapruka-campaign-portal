@@ -135,6 +135,10 @@ class RunRequest(BaseModel):
 
 
 def build_brief(season: str, season_url: str, site: str, words: str = "") -> str:
+    from datetime import date as _d
+    _today = _d.today()
+    _ly = _today.year - 1 if _today.month >= 6 else _today.year - 2  # last Christmas's year
+    sales_start, sales_end = f"{_ly}-11-15", f"{_ly + 1}-01-05"
     return f"""You are the Kapruka season-audit agent. Audit how ready {site} is for the **{season}** season and
 write the result to `report.json` in the current directory (use the Write tool; format at the end). Be factual: every finding must
 cite what you actually saw (URL, the text, the number). If you could not check something, say so - never guess.
@@ -200,6 +204,28 @@ For every SEO profile page that EXISTS (find_online/... pages from section 4e, a
 not of any kapruka.com page: if a different Kapruka page ranks instead, give its URL (`other_kapruka_urls`) - that is a cannibalisation finding. Also run
 Bing for the 3 most important profiles. Report as `profile_rankings` (slug, keyword, google_rank, bing_rank, ranking_url, note).
 
+### 2f. Top content ideas from the data (check id: content_ideas)
+Turn the evidence you already gathered into content to make next, ranked by likely engagement. Use ONLY data you pulled in this audit:
+- Search Console queries with impressions but low CTR or weak position (sections 2, 2c): a post or reel answering that query beats a generic one.
+- Google Ads monthly searches (section 2) for queries Kapruka does not rank for: gaps worth a video or post.
+- Live rank and country results (2d, 2e): pages that rank on Bing but not Google, or in other countries, are worth a social push.
+- Products that were in stock and sell in the GA4 / OOS data: show them, not sold-out items.
+- Search tests (section 4f): searches that return zero or weak results are a content gap; a post can cover them.
+Focus on social media image content first. Give 8-10 ideas. Each: the format (static image post, carousel, story, reel cover, or a product image set; a page or FAQ only if the data says so), the image concept (what is shown, text on the image, product named), the hook/caption line, the target query or product, the evidence (a number and its source), and which page it should link to.
+Rank by evidence strength, not by guess. Say "no data" for any idea you could not back with a number. Store as `content_ideas` in report.json.
+Update checks.json for content_ideas like any other check.
+
+### 2g. Last Christmas sales trend by product and theme (check id: sales_trend)
+Only for the Christmas season; for any other season mark this check not_checked with reason "Christmas only".
+Run from this folder:
+`python ../../tools/ninja_christmas_sales.py --start {sales_start} --end {sales_end}` (pulls Ninja's Special Sales Monitor day by day, a few minutes; use a long timeout), then
+`python ../../tools/christmas_sales_report.py ../../reports/christmas-sales-{sales_start}_{sales_end}` (filters to Christmas products, groups them into themes, builds the trend).
+Read the generated `christmas_report.json` and report: total Christmas units and product count; the theme split (Cakes, Chocolates, Hampers, Home & decor, Toys, Cards, etc.);
+the trend by period (early season, ramp-up, 15-21 Dec, 22-25 Dec, after Christmas) and the share of units sold 22-25 Dec; the top 10 products with their themes.
+Say plainly that the figures are units only (Ninja gives no selling price), that names are truncated, and how many units were excluded as non-Christmas. Then turn the trend into
+checklist actions: which themes to push earlier (before 15 Dec), which to stock deeper, and which top products to feature on the season page. Report as `sales_trend` in report.json.
+If the pull fails (login or Ninja unreachable), say so and mark the check not_checked with the error.
+
 ### 3. App & mobile experience
 - Does the app/mobile site change its logo for the season? Check the site header logo on mobile width and desktop (browser tool if available). Report what the logo currently is and recommend a seasonal variant.
 
@@ -221,6 +247,12 @@ profiles have NO inbound link from a category page or the season page (orphans) 
 (5) does each category page link to the SEO profiles that belong to it (e.g. Speciality Gifts -> christmas masks/decorations profiles), and do profiles link back to their
 category and the season page; (6) number of inbound links per page, lowest first. If the menu is JavaScript-built the tool will under-report: confirm in the browser
 and say so. Give concrete fixes: "add link from <page> to <page> with anchor '<text>'". Report as `internal_links` in report.json.
+
+l. Product order on key sub-category pages (check id: subcat_order): for the season's key sub-categories (the 5-6 that matter most for {season}, from section 4c and the
+category list) open each one on mobile and desktop and read the first 12 products in order. Judge whether the order makes sense for a shopper: best sellers / in-stock / on-season
+items first, not out-of-stock or unrelated items at the top; sensible grouping (e.g. one product type not split across the page); price order only if the category is about price;
+no duplicates in the first screen; the right number of products above the fold. Give the current first 5 products, the problem, and the proposed order (or sort option, e.g.
+"Best sellers" / "New" default) with a reason. Report as `product_order` in report.json. Use screenshot.py for each page you judge (shot field).
 
 ## Screenshots - IMPORTANT
 The report becomes a PDF with its screenshots, so evidence must be visual. Take screenshots with screenshot.py into
@@ -271,6 +303,10 @@ are done (or as many as you could do), and say DONE.
   "profile_rankings": [ {{"slug":"find_online/christmas_cake", "keyword":"", "google_rank":"#4 or -", "bing_rank":"#6 or -", "ranking_url":"URL that actually ranks", "note":"max 12 words"}} ],
   "internal_links": {{"summary":"max 25 words with numbers", "orphans":["url"], "missing":[ {{"from":"url", "to":"url", "anchor":"suggested anchor text"}} ],
                     "generic_anchors":0, "lowest_inbound":[ {{"page":"url", "inbound":0}} ]}},
+  "product_order": [ {{"page":"url", "first_products":["first 5 product names"], "problem":"max 15 words", "fix":"max 15 words - proposed order or sort option", "shot":"screenshots/xxx.png or null"}} ],
+  "sales_trend": {{"total_units":0, "products":0, "excluded_units":0, "themes":[{{"theme":"", "units":0, "share_pct":0.0}}],
+                  "trend":[{{"period":"", "units":0}}], "top_products":[{{"name":"", "theme":"", "units":0}}], "actions":["max 20 words each, 2-4 items"], "note":"units only, names truncated"}},
+  "content_ideas": [ {{"rank":1, "format":"image post|carousel|story|reel cover|product image set|page|faq", "image":"max 15 words: what is shown and text on it", "hook":"max 12 words", "target":"query or product", "evidence":"number + source", "link_to":"URL"}} ],
   "could_not_check": [ {{"item":"", "why":"max 15 words", "fix":"max 15 words - what to do so it works next time"}} ]
 }}
 Rules: every string is plain text (no markdown, no tables, no pipes). Numbers go in numeric fields. An action must be something a
@@ -469,11 +505,14 @@ CHECKS = [
     ("kw_ads", "Top keywords - Google Ads"),
     ("copy_hashtags", "Copywriting words & hashtags for the season"),
     ("kw_bing", "Keyword rankings on Bing"),
+    ("content_ideas", "Top content ideas to create, from the audit data"),
+    ("sales_trend", "Last Christmas sales trend by product and theme (Christmas only)"),
     ("kw_countries", "Rankings in other countries (US/UK/AU/CA/UAE) + country storefronts"),
     ("app_logo", "App / mobile logo changes with the season"),
     ("page_seo", "Season page + sub-pages: H1 and meta description SEO"),
     ("fold", "Top-of-fold analysis (mobile + desktop)"),
     ("subcat_top", "Click All Items + every sub-category: top-of-page content consistent"),
+    ("subcat_order", "Products on key sub-category pages arranged well (order, best sellers, in stock first)"),
     ("cat_order", "Category order by season relevance"),
     ("seo_profiles", "Missing SEO profile pages (find_online/...)"),
     ("seo_profile_rank", "SEO profile pages: Google + Bing rank of each page"),
@@ -490,8 +529,8 @@ CHECKS = [
 
 # How the UI groups the checks (order matters - it is the order they are shown in).
 CHECK_GROUPS = [
-    ("Keywords & content", ["music", "kw_gsc", "kw_ads", "kw_bing", "kw_countries", "copy_hashtags"]),
-    ("Season page", ["app_logo", "page_seo", "fold", "subcat_top", "cat_order", "seo_profiles", "seo_profile_rank", "internal_links"]),
+    ("Keywords & content", ["music", "kw_gsc", "kw_ads", "kw_bing", "kw_countries", "copy_hashtags", "content_ideas", "sales_trend"]),
+    ("Season page", ["app_logo", "page_seo", "fold", "subcat_top", "subcat_order", "cat_order", "seo_profiles", "seo_profile_rank", "internal_links"]),
     ("Search", ["search_live", "search_suggest"]),
     ("Stock & similar items", ["oos_ga4", "oos_similar", "similar_instock"]),
     ("Experience & quality", ["tabs", "hygiene30", "pagespeed"]),

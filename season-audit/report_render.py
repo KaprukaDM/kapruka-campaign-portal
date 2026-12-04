@@ -78,7 +78,7 @@ def validate(r) -> list[str]:
                     errs.append(f'actions[{i}] is missing "{k}".')
             if not a.get("steps"):
                 errs.append(f'actions[{i}] needs at least one concrete step in "steps".')
-    for k in ("keywords", "seo_pages", "seo_profiles", "search_tests", "stock", "music", "could_not_check", "country_rankings", "profile_rankings"):
+    for k in ("keywords", "seo_pages", "seo_profiles", "search_tests", "stock", "music", "could_not_check", "country_rankings", "profile_rankings", "content_ideas", "product_order"):
         if k in r and not isinstance(r[k], list):
             errs.append(f'"{k}" must be a list.')
     return errs
@@ -125,6 +125,20 @@ def to_markdown(r: dict, run_dir: Path) -> str:
     if r.get("seo_profiles"):
         o += ["## SEO profile pages\n", table(["Page", "State", "Linked from season page", "Proposed title"],
               [[p.get("slug"), p.get("state"), "yes" if p.get("linked") else "no", cut(p.get("title", ""), 80)] for p in r["seo_profiles"]])]
+    st = r.get("sales_trend")
+    if isinstance(st, dict):
+        o += [f"## Last Christmas sales trend\n", f"{st.get('total_units', 0):,} Christmas units across {st.get('products', 0)} products (units only; {st.get('excluded_units', 0):,} non-Christmas units excluded). {cut(st.get('note', ''), 120)}\n",
+              table(["Theme", "Units", "Share"], [[t.get("theme"), f"{t.get('units', 0):,}", f"{t.get('share_pct', 0)}%"] for t in st.get("themes", [])]),
+              table(["Period", "Units"], [[t.get("period"), f"{t.get('units', 0):,}"] for t in st.get("trend", [])]),
+              table(["Top product", "Theme", "Units"], [[p.get("name"), p.get("theme"), f"{p.get('units', 0):,}"] for p in st.get("top_products", [])])]
+        o += [f"- {cut(a, 160)}" for a in st.get("actions", [])] + [""]
+    if r.get("product_order"):
+        o += ["## Product order on sub-category pages\n", table(["Page", "First products", "Problem", "Fix"],
+              [[p.get("page"), cut(", ".join(p.get("first_products", [])), 120), cut(p.get("problem", ""), 90), cut(p.get("fix", ""), 90)] for p in r["product_order"]])]
+    if r.get("content_ideas"):
+        o += ["## Top content ideas (from the data)\n", table(["#", "Format", "Hook", "Target", "Evidence", "Link to"],
+              [[c.get("rank", ""), c.get("format", ""), cut(c.get("hook", ""), 70), cut(c.get("target", ""), 50), cut(c.get("evidence", ""), 80), cut(c.get("link_to", ""), 60)]
+               for c in sorted(r["content_ideas"], key=lambda x: x.get("rank", 99))])]
     if r.get("profile_rankings"):
         o += ["## SEO profile rankings\n", table(["Profile", "Keyword", "Google", "Bing", "Page that ranks", "Note"],
               [[p.get("slug"), p.get("keyword", ""), p.get("google_rank", "-"), p.get("bing_rank", "-"), p.get("ranking_url", "-"), cut(p.get("note", ""), 80)]
@@ -301,6 +315,20 @@ def to_html(r: dict, run_dir: Path, season: str, url: str, started: str, logo_ur
         if ms:
             out.append('<div class="why" style="margin-top:8px">Missing pages — copy the title and meta straight in:</div>' + _tbl(
                 ["Create", "Title tag", "Meta description"], [[p.get("slug"), p.get("title", ""), p.get("meta", "")] for p in ms]))
+    st = r.get("sales_trend")
+    if isinstance(st, dict):
+        out.append("<h2>Last Christmas sales trend</h2>" + f'<div class="why">{st.get("total_units", 0):,} Christmas units across {st.get("products", 0)} products (units only; {st.get("excluded_units", 0):,} non-Christmas excluded). {esc(cut(st.get("note", ""), 120))}</div>')
+        out.append(_tbl(["Theme", "Units", "Share"], [[t.get("theme"), f"{t.get('units', 0):,}", f"{t.get('share_pct', 0)}%"] for t in st.get("themes", [])], num_cols=(1, 2)))
+        out.append(_tbl(["Period", "Units"], [[t.get("period"), f"{t.get('units', 0):,}"] for t in st.get("trend", [])], num_cols=(1,)))
+        out.append(_tbl(["Top product", "Theme", "Units"], [[p.get("name"), p.get("theme"), f"{p.get('units', 0):,}"] for p in st.get("top_products", [])], num_cols=(2,)))
+        out.append("<ul>" + "".join(f"<li>{esc(cut(a, 160))}</li>" for a in st.get("actions", [])) + "</ul>")
+    if r.get("product_order"):
+        out.append("<h2>Product order on sub-category pages</h2>" + _tbl(["Page", "First products", "Problem", "Fix"],
+                   [[p.get("page"), cut(", ".join(p.get("first_products", [])), 120), cut(p.get("problem", ""), 90), cut(p.get("fix", ""), 90)] for p in r["product_order"]]))
+    if r.get("content_ideas"):
+        out.append("<h2>Top content ideas (from the data)</h2>" + _tbl(["#", "Format", "Hook", "Target", "Evidence", "Link to"],
+                   [[c.get("rank", ""), c.get("format", ""), cut(c.get("hook", ""), 70), cut(c.get("target", ""), 50), cut(c.get("evidence", ""), 80), cut(c.get("link_to", ""), 60)]
+                    for c in sorted(r["content_ideas"], key=lambda x: x.get("rank", 99))]))
     if r.get("profile_rankings"):
         out.append("<h2>SEO profile rankings</h2>" + _tbl(["Profile", "Keyword", "Google", "Bing", "Page that ranks", "Note"],
                    [[p.get("slug"), p.get("keyword", ""), p.get("google_rank", "–"), p.get("bing_rank", "–"), p.get("ranking_url", "–"), cut(p.get("note", ""), 80)]
