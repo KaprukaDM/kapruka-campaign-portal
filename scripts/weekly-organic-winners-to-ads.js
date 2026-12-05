@@ -315,6 +315,23 @@ function findSheetMatch(sheetRows, postMessage) {
   return sheetRows.find(row => row['Primary Text'] && fuzzyMatch(row['Primary Text'], postMessage)) || null;
 }
 
+// utm_medium: product code (/kid/<code>), else category slug, else "organic_winner".
+function withUtmMedium(link) {
+  try {
+    const u = new URL(link);
+    if (!u.searchParams.has('utm_medium')) {
+      const parts = u.pathname.split('/').filter(Boolean);
+      const kid = parts.indexOf('kid');
+      const slug = parts[parts.length - 1];
+      let m = 'organic_winner';
+      if (kid !== -1 && parts[kid + 1]) m = parts[kid + 1].toLowerCase();
+      else if (slug && !/^(online|buyonline|uk|au|ca)$/i.test(slug)) m = slug.toLowerCase();
+      u.searchParams.set('utm_medium', m);
+    }
+    return u.toString();
+  } catch (e) { return link; }
+}
+
 function extractCtaLink(primaryText) {
   const matches = (primaryText || '').match(/https?:\/\/[^\s)]+/g);
   if (!matches || matches.length === 0) return null;
@@ -545,7 +562,7 @@ async function buildCreativeFromSheetRow(row, igUserId) {
 
   if (mediaType === 'video') {
     if (!driveFileId) { console.log('  Video sheet match has no usable Drive URL — falling back to reused-post.'); return null; }
-    const ctaLink = extractCtaLink(row['Primary Text']) || KAPRUKA_HOME_URL;
+    const ctaLink = withUtmMedium(extractCtaLink(row['Primary Text']) || KAPRUKA_HOME_URL);
     const message = (row['Primary Text'] || '').trim();
     console.log(`  Sheet match (video): Content ID ${row['Content ID'] || '?'}, CTA link -> ${ctaLink}`);
 
@@ -594,7 +611,7 @@ async function buildCreativeFromSheetRow(row, igUserId) {
 
   if (!driveFileId) { console.log('  Sheet match has no usable Drive URL — falling back to reused-post.'); return null; }
 
-  const ctaLink = extractCtaLink(row['Primary Text']) || KAPRUKA_HOME_URL;
+  const ctaLink = withUtmMedium(extractCtaLink(row['Primary Text']) || KAPRUKA_HOME_URL);
   const message = (row['Primary Text'] || '').trim();
 
   console.log(`  Sheet match: Content ID ${row['Content ID'] || '?'}, CTA link -> ${ctaLink}`);
@@ -688,7 +705,7 @@ async function buildCreativeFromLivePost(group, igUserId) {
   const postId = group.fbPostId || group.igPostId;
   if (!postId) return null;
   const isIg = !group.fbPostId && !!group.igPostId;
-  const ctaLink = extractCtaLink(group.message) || KAPRUKA_HOME_URL;
+  const ctaLink = withUtmMedium(extractCtaLink(group.message) || KAPRUKA_HOME_URL);
   const message = (group.message || '').slice(0, 600);
   const safeName = postId.replace(/[^a-zA-Z0-9]/g, '_');
 
@@ -786,7 +803,7 @@ async function buildCreativeFromLivePost(group, igUserId) {
 // fallback rather than removed so it starts working automatically once the
 // Business Manager connection is actually in place, without a code change.
 async function buildCreativeFromExistingPost(group, igUserId) {
-  const ctaLink = KAPRUKA_HOME_URL;
+  const ctaLink = withUtmMedium(KAPRUKA_HOME_URL);
 
   if (DRY_RUN) {
     return { source: 'reused_post', ctaLink, dryRunNote: `would reuse ${group.fbPostId ? 'FB post ' + group.fbPostId : 'IG media ' + group.igPostId} as creative` };

@@ -212,6 +212,32 @@ function extractCtaLink(primaryText) {
   return matches[matches.length - 1].replace(/[.,;]+$/, '');
 }
 
+// utm_medium for every pushed ad: the product code when the link is a product
+// page (/kid/<code>), else the category slug (last path segment of a
+// /online/... page), else the first path segment, else "organic_winner".
+// An existing utm_medium on the link is left alone.
+function utmMediumFor(link) {
+  try {
+    const u = new URL(link);
+    const parts = u.pathname.split('/').filter(Boolean);
+    const kid = parts.indexOf('kid');
+    if (kid !== -1 && parts[kid + 1]) return parts[kid + 1].toLowerCase();
+    const slug = parts[parts.length - 1];
+    if (slug && !/^(online|buyonline|uk|au|ca)$/i.test(slug)) return slug.toLowerCase();
+  } catch (e) { /* fall through */ }
+  return 'organic_winner';
+}
+
+function withUtmMedium(link) {
+  try {
+    const u = new URL(link);
+    if (!u.searchParams.has('utm_medium')) u.searchParams.set('utm_medium', utmMediumFor(link));
+    return u.toString();
+  } catch (e) {
+    return link;
+  }
+}
+
 function extractDriveFileId(driveUrl) {
   const m = (driveUrl || '').match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || (driveUrl || '').match(/[?&]id=([a-zA-Z0-9_-]+)/);
   return m ? m[1] : null;
@@ -566,7 +592,7 @@ async function buildCreativeFromSheetRow(env, googleToken, row, igUserId, notes 
   }
 
   const homeUrl = env.KAPRUKA_HOME_URL || 'https://www.kapruka.com';
-  const ctaLink = extractCtaLink(row['Primary Text']) || homeUrl;
+  const ctaLink = withUtmMedium(extractCtaLink(row['Primary Text']) || homeUrl);
   const message = (row['Primary Text'] || '').trim();
 
   if (mediaType === 'video') {
@@ -691,7 +717,7 @@ async function buildCreativeFromLivePost(env, group, igUserId, notes = []) {
     return null;
   }
   const isIg = !group.fbPostId && !!group.igPostId;
-  const ctaLink = extractCtaLink(group.message) || env.KAPRUKA_HOME_URL || 'https://www.kapruka.com';
+  const ctaLink = withUtmMedium(extractCtaLink(group.message) || env.KAPRUKA_HOME_URL || 'https://www.kapruka.com');
   const message = (group.message || '').slice(0, 600);
   const safeName = postId.replace(/[^a-zA-Z0-9]/g, '_');
   const pageScopedToken = pageScopedTokenFor(env);
@@ -817,7 +843,7 @@ async function buildCreativeFromLivePost(env, group, igUserId, notes = []) {
 // removed so it starts working automatically once the Business Manager
 // connection is actually in place, without a code change.
 async function buildCreativeFromExistingPost(env, group, igUserId, notes = []) {
-  const ctaLink = env.KAPRUKA_HOME_URL || 'https://www.kapruka.com';
+  const ctaLink = withUtmMedium(env.KAPRUKA_HOME_URL || 'https://www.kapruka.com');
   // Why we got all the way down here. Without this the last-resort failure
   // ("Post not owned by ad's Page") was the ONLY thing the dashboard showed,
   // which pointed at the post rather than at whatever actually went wrong
