@@ -396,6 +396,16 @@ async function fetchProductImage(code) {
   if (code in imageCache) return imageCache[code];
   const pageUrl = KAPRUKA_BASE + encodeURIComponent(code);
 
+  // 1) Our own server-side scraper (reliable; no CORS/proxy rate limits)
+  try {
+    const r = await fetch('/api/product-image?code=' + encodeURIComponent(code), { credentials: 'same-origin' });
+    if (r.ok) {
+      const j = await r.json();
+      if (j && j.image) { imageCache[code] = j.image; persistImageCache(); return j.image; }
+    }
+  } catch(e) {}
+
+  // 2) Fallback: public proxies from the browser
   for (const proxy of PROXIES) {
     try {
       const controller = new AbortController();
