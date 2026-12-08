@@ -187,8 +187,14 @@ const FIXED_WEEKLY_SLOT_TYPES = [
 
 // category_slots.category forced by the fixed weekly rule for this date's
 // slot, or null when it is a normal slot. Slot 1 carries the fixed type.
+// Dates where the fixed weekly rule is switched off, so slot 1 stays open.
+const FIXED_WEEKLY_EXEMPT_DATES = [
+  '2026-12-11',   // Fri: open slot instead of Corporate (Christmas run-up)
+];
+
 function fixedWeeklyCategoryForSlot(dateStr, slotNum) {
   if (Number(slotNum) !== 1) return null;
+  if (FIXED_WEEKLY_EXEMPT_DATES.includes(dateStr)) return null;
   const day = new Date(`${dateStr}T00:00:00`).getDay();
   const def = FIXED_WEEKLY_SLOT_TYPES.find(d => d.days.includes(day));
   return def ? def.slotCategory : null;
