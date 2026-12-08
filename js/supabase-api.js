@@ -125,8 +125,10 @@ const SEASONAL_POSTS_PER_DAY = 3;
 // size when a month is refreshed from the admin side.
 const DAILY_POST_CAP_OVERRIDES = [
   // Christmas 2026 ramp-up
-  { start: '2026-12-06', end: '2026-12-12', cap: 3 },
-  { start: '2026-12-13', end: '2026-12-19', cap: 4 },
+  { start: '2026-12-06', end: '2026-12-10', cap: 3 },
+  { start: '2026-12-11', end: '2026-12-12', cap: 4 },  // +1: 11 & 12 were full
+  { start: '2026-12-13', end: '2026-12-13', cap: 5 },  // +1: 13 was full
+  { start: '2026-12-14', end: '2026-12-19', cap: 4 },
   { start: '2026-12-20', end: '2026-12-24', cap: 5 },
 ];
 
