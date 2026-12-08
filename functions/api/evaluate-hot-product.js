@@ -17,8 +17,8 @@
 //       OPENAI_MODEL   (optional, defaults to 'gpt-4o')
 // ============================================================================
 
-// Weights add to 100. Problem solving and uniqueness matter most.
-const WEIGHTS = { problem: 30, unique: 25, innovative: 20, wow: 15, sourceable: 10 };
+// Weights add to 100. Keep in sync with HOT_CRITERIA in js/supabase-api.js.
+const WEIGHTS = { problem: 20, unique: 20, innovative: 15, wow: 20, novelty: 20, sourceable: 5 };
 const ORDINARY_CAP = 49;
 
 const SYSTEM_PROMPT = `You are the product evaluator for Kapruka, a Sri Lankan e-commerce and gifting platform. The team wants to hand-pick HOT products: items that are unique, innovative and solve a real problem. Ordinary, generic products are NOT hot.
@@ -30,9 +30,10 @@ Criteria:
 - problem: Solves a real, common pain for people in Sri Lanka (power cuts, water, heat, humidity, weak signal, security, health, kids, elderly, small homes). Decoration, fashion and "nice to have" items score low.
 - innovative: A new idea, mechanism or technology versus the usual version of this product.
 - wow: Easy to show in a 15-second video so people say "I need this".
+- novelty: A fun, surprising or exciting product people want to try or give as a gift, even if it solves no pressing problem (cricket game, VR viewer, LED gadget, party item). 0-3 = dull, purely functional or a boring staple; 7+ = people would say "that's cool" and gift it.
 - sourceable: Can realistically be sourced in Sri Lanka (Pettah traders, local importer or dealer, or local maker) and sold at a fair price. Restricted or regulated items (batteries in bulk, drones, medical devices, weapons) and fragile or oversized goods score low.
 
-Also set is_ordinary = true when this is a generic product (phone cases, ordinary watches, hair accessories, perfumes, books, plain bags, plain containers, standard clothes, basic toys, skincare, generic gadgets) with nothing that sets it apart.
+Also set is_ordinary = true when this is a generic product with neither a real use nor any fun factor (phone cases, ordinary watches, hair accessories, perfumes, books, plain bags, plain containers, standard clothes, basic toys, skincare, generic gadgets) with nothing that sets it apart.
 
 Rules:
 - Judge only what the page text and URL tell you. Do not invent features.
@@ -44,8 +45,8 @@ Rules:
 
 Respond as ONE JSON object with exactly these keys:
 {"product_name": string, "is_ordinary": boolean, "confidence": "high"|"low",
- "scores": {"unique": n, "problem": n, "innovative": n, "wow": n, "sourceable": n},
- "reasons": {"unique": s, "problem": s, "innovative": s, "wow": s, "sourceable": s},
+ "scores": {"unique": n, "problem": n, "innovative": n, "wow": n, "novelty": n, "sourceable": n},
+ "reasons": {"unique": s, "problem": s, "innovative": s, "wow": s, "novelty": s, "sourceable": s},
  "summary": string, "sourcing_hint": string, "est_price_lkr": number|null}`;
 
 function json(data, status = 200) {

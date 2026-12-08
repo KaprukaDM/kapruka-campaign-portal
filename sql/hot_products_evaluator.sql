@@ -9,7 +9,7 @@
 alter table hot_products
   add column if not exists hot_status      text default 'new',   -- new | review | hot | not_hot
   add column if not exists eval_score      int,                  -- 0–100
-  add column if not exists eval_scores     jsonb,                -- {unique, problem, innovative, wow, sourceable} each 0–10
+  add column if not exists eval_scores     jsonb,                -- {unique, problem, innovative, wow, novelty, sourceable} each 0–10
   add column if not exists eval_reasons    jsonb,                -- same keys → one-line reason each
   add column if not exists eval_summary    text,                 -- one-line verdict
   add column if not exists eval_ordinary   boolean,              -- true when the evaluator judged it an ordinary product

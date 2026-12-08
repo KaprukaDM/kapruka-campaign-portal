@@ -2678,11 +2678,12 @@ const HOT_PRICE_FIELDS = [
 // match functions/api/evaluate-hot-product.js.
 const HOT_REVIEW_THRESHOLD = 70;
 const HOT_CRITERIA = [
-  { key: 'problem',    label: 'Solves a problem', weight: 30 },
-  { key: 'unique',     label: 'Unique',           weight: 25 },
-  { key: 'innovative', label: 'Innovative',       weight: 20 },
-  { key: 'wow',        label: 'Wow / demo-able',  weight: 15 },
-  { key: 'sourceable', label: 'Sourceable in SL', weight: 10 },
+  { key: 'problem',    label: 'Solves a problem',  weight: 20 },
+  { key: 'unique',     label: 'Unique',            weight: 20 },
+  { key: 'innovative', label: 'Innovative',        weight: 15 },
+  { key: 'wow',        label: 'Wow / demo-able',   weight: 20 },
+  { key: 'novelty',    label: 'Fun / novelty gift', weight: 20 },
+  { key: 'sourceable', label: 'Sourceable in SL',  weight: 5 },
 ];
 const HOT_ORDINARY_CAP = 49;
 
