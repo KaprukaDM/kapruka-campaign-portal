@@ -267,6 +267,78 @@
     }
     .config-warn code { font-family: 'DM Mono', monospace; background: rgba(0,0,0,0.05); padding: 1px 5px; border-radius: 4px; }
 
+    /* ── EVALUATOR ──────────────────────────────────────────── */
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab {
+      padding: 9px 18px; border-radius: 10px; cursor: pointer;
+      border: 1px solid var(--border-strong); background: var(--surface);
+      font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600; color: var(--text);
+    }
+    .tab.active { background: var(--purple); color: #fff; border-color: var(--purple); }
+    .tab-n { font-family: 'DM Mono', monospace; font-size: 11px; opacity: 0.7; margin-left: 4px; }
+
+    .unscored-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 16px;
+      background: var(--gold-bg); border: 1px solid var(--gold-border);
+      color: var(--amber); padding: 14px 20px; border-radius: 12px;
+      font-size: 13px; margin-bottom: 16px;
+    }
+
+    .pcard {
+      display: grid; grid-template-columns: 120px 1fr 190px; gap: 18px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; margin-bottom: 14px;
+    }
+    .pimg {
+      width: 120px; height: 120px; border-radius: 12px; background: var(--surface2);
+      object-fit: cover; display: flex; align-items: center; justify-content: center;
+      color: var(--text-faint); font-size: 11px; text-align: center;
+    }
+    .pname { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; color: var(--text); text-decoration: none; }
+    .pname:hover { color: var(--purple); }
+    .pmeta { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .psummary { font-size: 13px; margin: 8px 0 12px; line-height: 1.45; }
+    .crit { display: grid; grid-template-columns: 120px 56px 1fr; gap: 8px; align-items: center; font-size: 11px; margin-bottom: 5px; }
+    .crit label { color: var(--text-muted); font-weight: 600; }
+    .crit input[type=range] { width: 100%; accent-color: var(--purple); }
+    .crit .why { color: var(--text-muted); grid-column: 1 / -1; margin: -3px 0 4px 0; font-size: 11px; }
+    .crit .val { font-family: 'DM Mono', monospace; text-align: right; }
+    .pside { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .score-ring {
+      width: 84px; height: 84px; border-radius: 50%; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; font-family: 'DM Mono', monospace;
+      font-size: 26px; font-weight: 500; border: 5px solid var(--text-faint); color: var(--text);
+    }
+    .score-ring small { font-size: 9px; font-family: 'DM Sans', sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
+    .score-ring.hi  { border-color: var(--green); color: var(--green); }
+    .score-ring.mid { border-color: #d97706; color: var(--amber); }
+    .score-ring.lo  { border-color: var(--red); color: var(--red); }
+    .btn {
+      width: 100%; padding: 9px 12px; border-radius: 9px; cursor: pointer; border: 1px solid var(--border-strong);
+      background: var(--surface); font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 600; color: var(--text);
+    }
+    .btn:hover { background: var(--surface2); }
+    .btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn.primary:hover { opacity: .88; background: var(--green); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px; margin-left: 6px; }
+    .tag.warn { background: var(--amber-bg); color: var(--amber); }
+    .tag.edit { background: var(--purple-light); color: var(--purple); }
+    .idea-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+    .idea { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .idea h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; }
+    .idea p { font-size: 12px; line-height: 1.45; margin-bottom: 6px; }
+    .idea .links { display: flex; gap: 10px; font-size: 12px; margin: 8px 0; }
+    .idea .links a { color: var(--purple); text-decoration: none; font-weight: 600; }
+    .idea-add { display: flex; gap: 6px; }
+    .idea-add input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 8px; font-size: 12px; font-family: inherit; }
+    .idea-add .btn { width: auto; }
+    .ideas-bar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .ideas-bar input { flex: 1; min-width: 220px; padding: 11px 14px; border: 1px solid var(--border-strong); border-radius: 9px; font-size: 13px; font-family: inherit; }
+    .note-small { font-size: 11px; color: var(--text-muted); margin-bottom: 12px; }
+    .mini-score { font-family: 'DM Mono', monospace; font-weight: 600; }
+    @media (max-width: 768px) { .pcard { grid-template-columns: 1fr; } .pside { flex-direction: row; } }
+
     /* ── RESPONSIVE ─────────────────────────────────────────── */
     @media (max-width: 768px) {
       body { padding: 20px 16px; }
@@ -293,7 +365,7 @@
       </div>
       <div>
         <h1>Hot Products</h1>
-        <div class="subtitle">Weekly Suggestion Board</div>
+        <div class="subtitle">Evaluator &middot; hand-picked</div>
       </div>
     </div>
     <a href="index.html" class="back-btn">← Back</a>
@@ -303,30 +375,30 @@
   <div class="config-warn" id="configWarn">
     ⚙️ <b>Setup needed.</b> Open <code>js/supabase-api.js</code> and set
     <code>SUPABASE_URL</code> + <code>SUPABASE_ANON_KEY</code>, and run
-    <code>sql/hot_products.sql</code> in Supabase. The board can't load until then.
+    <code>sql/hot_products.sql</code> and <code>sql/hot_products_evaluator.sql</code> in Supabase. The board can't load until then.
   </div>
 
   <!-- Stats -->
   <div class="stats-bar">
     <div class="stat">
-      <div class="stat-label">This Week</div>
-      <div class="stat-value"><span id="weekSuggested">0</span><small> / <span id="weekTarget">5</span></small></div>
-      <div class="stat-sub">suggested</div>
+      <div class="stat-label">To review</div>
+      <div class="stat-value" id="stReview">0</div>
+      <div class="stat-sub">scored 70+, waiting for you</div>
     </div>
     <div class="stat">
-      <div class="stat-label">Listed This Week</div>
-      <div class="stat-value" id="weekListed">0</div>
-      <div class="stat-sub" id="weekPendingSub">0 pending</div>
+      <div class="stat-label">Hot</div>
+      <div class="stat-value" id="stHot">0</div>
+      <div class="stat-sub" id="stHotSub">0 listed on Kapruka</div>
     </div>
     <div class="stat">
-      <div class="stat-label">All-Time Suggested</div>
-      <div class="stat-value" id="totalSuggested">0</div>
-      <div class="stat-sub" id="totalWeeksSub">across 0 weeks</div>
+      <div class="stat-label">Not hot</div>
+      <div class="stat-value" id="stNot">0</div>
+      <div class="stat-sub">scored under 70 or rejected</div>
     </div>
     <div class="stat">
-      <div class="stat-label">All-Time Listed</div>
-      <div class="stat-value" id="totalListed">0</div>
-      <div class="stat-sub" id="totalRateSub">0% listed</div>
+      <div class="stat-label">Unscored</div>
+      <div class="stat-value" id="stNew">0</div>
+      <div class="stat-sub">waiting for the evaluator</div>
     </div>
   </div>
 
@@ -334,14 +406,31 @@
   <div class="card">
     <h2>➕ Suggest a product</h2>
     <div class="add-row">
-      <input type="text" id="fLink" placeholder="Paste a product link…"
+      <input type="text" id="fLink" placeholder="Paste a product link… it is scored straight away"
              onkeydown="if(event.key==='Enter') submitSuggestion()">
-      <button class="add-btn" id="addBtn" onclick="submitSuggestion()">Add</button>
+      <button class="add-btn" id="addBtn" onclick="submitSuggestion()">Add &amp; score</button>
     </div>
-    <div class="week-note" id="weekNote"></div>
+    <div class="week-note">
+      Hot = <b>unique</b>, <b>innovative</b> and <b>solves a real problem</b>. Ordinary products score low.
+      A score of 70+ goes to <b>To review</b>; you decide what becomes Hot.
+    </div>
   </div>
 
-  <!-- Weekly board -->
+  <!-- Unscored banner -->
+  <div class="unscored-banner" id="unscoredBanner">
+    <div><b id="unscoredCount">0</b> products on the board haven't been scored yet.
+      <span id="unscoredProgress"></span></div>
+    <button class="add-btn" id="scoreAllBtn" onclick="scoreAllUnscored()">Score them</button>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs" id="tabs">
+    <button class="tab" data-tab="review" onclick="setTab('review')">To review <span class="tab-n" id="tnReview">0</span></button>
+    <button class="tab" data-tab="hot" onclick="setTab('hot')">🔥 Hot <span class="tab-n" id="tnHot">0</span></button>
+    <button class="tab" data-tab="ideas" onclick="setTab('ideas')">💡 Ideas</button>
+    <button class="tab" data-tab="not_hot" onclick="setTab('not_hot')">Not hot <span class="tab-n" id="tnNot">0</span></button>
+  </div>
+
   <div id="board"></div>
 
 </div><!-- /container -->
@@ -349,9 +438,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-api.js"></script>
 <script>
-  let ALL = [];                 // every row, newest week first
-  const openWeeks = new Set();  // which week sections are expanded
-  const comparing = new Set();  // ids whose suggested↔kapruka match check is running
+  let ALL = [];                  // every row
+  let TAB = 'review';
+  let IDEAS = [];                // AI ideas (not stored in the database)
+  const busy = new Set();        // ids being scored right now
+  const comparing = new Set();   // ids whose suggested<->kapruka match check is running
 
   const $ = (id) => document.getElementById(id);
   const showLoading = () => $('loading').style.display = 'flex';
@@ -369,9 +460,19 @@
       ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   }
 
-  // ── Match formatting ───────────────────────────────────────────────────────
-  // Match-rate badge: how confident the Kapruka listing is the SAME product as
-  // the suggested one. Filled in once a Kapruka link is saved.
+  const statusOf = (p) => p.hot_status || 'new';
+  const nameOf = (p) => p.suggested_title || productNameFromLink(p.product_link);
+  const byScore = (a, b) => (b.eval_score ?? -1) - (a.eval_score ?? -1);
+  const ringClass = (s) => s >= HOT_REVIEW_THRESHOLD ? 'hi' : s >= 50 ? 'mid' : 'lo';
+  const fmtLkr = (n) => n ? 'LKR ' + Number(n).toLocaleString('en-US') : '';
+
+  function isConfigured() {
+    try {
+      return typeof getAllHotProducts === 'function'
+        && !String(SUPABASE_URL).includes('YOUR-PROJECT');
+    } catch { return false; }
+  }
+
   function matchBadge(p) {
     if (comparing.has(p.id)) return `<span class="badge badge-suggested">checking…</span>`;
     const r = p.match_rate;
@@ -381,158 +482,333 @@
     return `<span class="badge ${cls}"${title}>${r}% match</span>`;
   }
 
-  function isConfigured() {
-    try {
-      return typeof getAllHotProducts === 'function'
-        && !String(SUPABASE_URL).includes('YOUR-PROJECT');
-    } catch { return false; }
+  // ── Stats / tabs ─────────────────────────────────────────────────────────
+  function counts() {
+    const c = { new: 0, review: 0, hot: 0, not_hot: 0 };
+    ALL.forEach(p => { c[statusOf(p)] = (c[statusOf(p)] || 0) + 1; });
+    return c;
   }
 
-  // ── Stats ────────────────────────────────────────────────────────────────
   function renderStats() {
-    const thisWeek = currentWeekStart();
-    const wk = ALL.filter(p => p.week_start === thisWeek);
-    const wkDone = wk.filter(p => p.listed).length;
-    const weeks = new Set(ALL.map(p => p.week_start));
-    const totalDone = ALL.filter(p => p.listed).length;
+    const c = counts();
+    const hotListed = ALL.filter(p => statusOf(p) === 'hot' && p.listed).length;
+    $('stReview').textContent = c.review;
+    $('stHot').textContent = c.hot;
+    $('stHotSub').textContent = `${hotListed} listed on Kapruka`;
+    $('stNot').textContent = c.not_hot;
+    $('stNew').textContent = c.new;
+    $('tnReview').textContent = c.review;
+    $('tnHot').textContent = c.hot;
+    $('tnNot').textContent = c.not_hot;
 
-    $('weekSuggested').textContent = wk.length;
-    $('weekTarget').textContent = WEEKLY_TARGET;
-    $('weekListed').textContent = wkDone;
-    $('weekPendingSub').textContent = `${wk.length - wkDone} pending`;
-    $('totalSuggested').textContent = ALL.length;
-    $('totalWeeksSub').textContent = `across ${weeks.size} week${weeks.size === 1 ? '' : 's'}`;
-    $('totalListed').textContent = totalDone;
-    $('totalRateSub').textContent =
-      `${ALL.length ? Math.round((totalDone / ALL.length) * 100) : 0}% listed`;
+    const banner = $('unscoredBanner');
+    banner.style.display = c.new > 0 ? 'flex' : 'none';
+    $('unscoredCount').textContent = c.new;
 
-    const note = $('weekNote');
-    if (wk.length === 0) {
-      note.innerHTML = `New suggestions go into <b>this week</b> (${weekLabel(thisWeek)}). Target is <b>${WEEKLY_TARGET}</b>.`;
-    } else if (wk.length < WEEKLY_TARGET) {
-      note.innerHTML = `This week: <b>${wk.length} of ${WEEKLY_TARGET}</b> suggested — ${WEEKLY_TARGET - wk.length} to go.`;
-    } else {
-      note.innerHTML = `This week already has <b>${wk.length}</b> suggestion${wk.length === 1 ? '' : 's'} (target ${WEEKLY_TARGET}). You can still add more.`;
-    }
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === TAB));
+  }
+
+  function setTab(t) { TAB = t; renderStats(); renderBoard(); }
+
+  // ── Card pieces ──────────────────────────────────────────────────────────
+  function imgHtml(p) {
+    return p.image_url
+      ? `<img class="pimg" src="${esc(p.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+              onerror="this.outerHTML='<div class=&quot;pimg&quot;>no image</div>'">`
+      : `<div class="pimg">no image</div>`;
+  }
+
+  function metaLine(p) {
+    return [fmtLkr(p.suggested_price), p.sourcing_hint, hostOf(p.product_link)].filter(Boolean).map(esc).join(' · ');
+  }
+  function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } }
+
+  function ring(p) {
+    const s = p.eval_score ?? 0;
+    return `<div class="score-ring ${ringClass(s)}" id="ring-${p.id}">${s}<small>of 100</small></div>`;
+  }
+
+  function reviewCard(p) {
+    const sc = p.eval_scores || {}, rs = p.eval_reasons || {};
+    const crit = HOT_CRITERIA.map(c => `
+      <div class="crit">
+        <label>${c.label} <span style="font-weight:400">(${c.weight}%)</span></label>
+        <span class="val" id="v-${p.id}-${c.key}">${sc[c.key] ?? 0}</span>
+        <input type="range" min="0" max="10" step="0.5" value="${sc[c.key] ?? 0}"
+               oninput="critInput(${p.id},'${c.key}',this.value)" onchange="critSave(${p.id})">
+        ${rs[c.key] ? `<div class="why">${esc(rs[c.key])}</div>` : ''}
+      </div>`).join('');
+    return `
+      <div class="pcard" data-id="${p.id}">
+        ${imgHtml(p)}
+        <div>
+          <a class="pname" href="${esc(p.product_link)}" target="_blank" rel="noopener">${esc(nameOf(p))} ↗</a>
+          ${p.eval_overridden ? '<span class="tag edit">scores edited</span>' : ''}
+          <div class="pmeta">${metaLine(p)}</div>
+          <div class="psummary">${esc(p.eval_summary || '')}</div>
+          ${crit}
+          <label style="font-size:11px;color:var(--text-muted);display:inline-flex;gap:6px;align-items:center;margin-top:4px;">
+            <input type="checkbox" ${p.eval_ordinary ? 'checked' : ''} onchange="toggleOrdinary(${p.id}, this.checked)">
+            Ordinary product (caps the score at ${HOT_ORDINARY_CAP})
+          </label>
+        </div>
+        <div class="pside">
+          ${ring(p)}
+          <button class="btn primary" onclick="decide(${p.id}, 'hot')">🔥 Approve as Hot</button>
+          <button class="btn" onclick="decide(${p.id}, 'not_hot')">Reject</button>
+          <button class="btn" ${busy.has(p.id) ? 'disabled' : ''} onclick="rescore(${p.id})">${busy.has(p.id) ? 'Scoring…' : '↻ Re-score'}</button>
+        </div>
+      </div>`;
+  }
+
+  function hotRow(p) {
+    return `
+      <tr data-id="${p.id}" class="${p.listed ? 'done' : ''}">
+        <td class="product-name">
+          <a class="product-link" href="${esc(p.product_link)}" target="_blank" rel="noopener"
+             title="${esc(p.product_link)}">${esc(nameOf(p))} ↗</a>
+          <div class="price-line">${metaLine(p)}</div>
+        </td>
+        <td style="text-align:center;width:70px;"><span class="mini-score">${p.eval_score ?? '—'}</span></td>
+        <td style="text-align:center;width:70px;">
+          <input type="checkbox" ${p.listed ? 'checked' : ''} onchange="toggleListed(${p.id}, this.checked)">
+        </td>
+        <td>
+          <input class="cell-input" type="text" placeholder="Paste Kapruka link…"
+                 value="${esc(p.kapruka_link || '')}" onblur="saveKaprukaLink(${p.id}, this.value)">
+        </td>
+        <td style="text-align:center;white-space:nowrap;">${matchBadge(p)}</td>
+        <td style="width:36px;text-align:center;">
+          <button class="row-del" title="Move out of Hot" onclick="decide(${p.id}, 'not_hot')">✕</button>
+        </td>
+      </tr>`;
+  }
+
+  function notHotRow(p) {
+    return `
+      <tr data-id="${p.id}">
+        <td class="product-name">
+          <a class="product-link" href="${esc(p.product_link)}" target="_blank" rel="noopener">${esc(nameOf(p))} ↗</a>
+          <div class="price-line">${esc(p.eval_summary || '')}</div>
+        </td>
+        <td style="text-align:center;width:70px;"><span class="mini-score">${p.eval_score ?? '—'}</span></td>
+        <td style="white-space:nowrap;text-align:right;">
+          <button class="btn" style="width:auto;display:inline-block" onclick="decide(${p.id}, 'review')">Move to review</button>
+          <button class="btn" style="width:auto;display:inline-block" ${busy.has(p.id) ? 'disabled' : ''} onclick="rescore(${p.id})">↻</button>
+          <button class="row-del" title="Delete" onclick="removeRow(${p.id})">✕</button>
+        </td>
+      </tr>`;
+  }
+
+  function ideaCard(i, idx) {
+    const q = encodeURIComponent(i.search_query);
+    return `
+      <div class="idea">
+        <h3><span>${esc(i.name)}</span>
+          ${i.score_guess != null ? `<span class="mini-score" title="AI's rough guess, not a real score">~${i.score_guess}</span>` : ''}</h3>
+        <p><b>Why hot:</b> ${esc(i.why_hot)}</p>
+        <p><b>Problem:</b> ${esc(i.problem)}</p>
+        <p style="color:var(--text-muted)">${[fmtLkr(i.est_price_lkr), i.sourcing_hint].filter(Boolean).map(esc).join(' · ')}</p>
+        <div class="links">
+          <a href="https://www.daraz.lk/catalog/?q=${q}" target="_blank" rel="noopener">Search Daraz ↗</a>
+          <a href="https://www.google.com/search?q=${q}+Sri+Lanka+buy" target="_blank" rel="noopener">Google ↗</a>
+          <a href="#" onclick="dismissIdea(${idx});return false;" style="color:var(--text-muted)">Dismiss</a>
+        </div>
+        <div class="idea-add">
+          <input type="text" id="ideaLink${idx}" placeholder="Found it? Paste the link to score it"
+                 onkeydown="if(event.key==='Enter') addIdeaLink(${idx})">
+          <button class="btn" onclick="addIdeaLink(${idx})">Score</button>
+        </div>
+      </div>`;
   }
 
   // ── Board ────────────────────────────────────────────────────────────────
-  function groupByWeek(rows) {
-    const map = new Map();
-    for (const r of rows) {
-      if (!map.has(r.week_start)) map.set(r.week_start, []);
-      map.get(r.week_start).push(r);
-    }
-    return [...map.entries()]; // already ordered newest-first by the query
+  function emptyCard(msg) {
+    return `<div class="card"><div class="empty-week">${msg}</div></div>`;
   }
 
   function renderBoard() {
     const board = $('board');
-    const thisWeek = currentWeekStart();
+    const rows = ALL.filter(p => statusOf(p) === TAB);
 
-    if (ALL.length === 0) {
-      board.innerHTML = `<div class="card"><div class="empty-week">
-        No suggestions yet. Paste the first product link above. 🔥</div></div>`;
-      return;
+    if (TAB === 'review') {
+      rows.sort(byScore);
+      board.innerHTML = rows.length ? rows.map(reviewCard).join('')
+        : emptyCard('Nothing waiting. Suggest a product above, or open 💡 Ideas for new things to look for.');
+    } else if (TAB === 'hot') {
+      rows.sort(byScore);
+      board.innerHTML = rows.length ? `
+        <div class="week-body" style="display:block;border-radius:14px;border-top:1px solid var(--border);">
+          <table class="products-table">
+            <thead><tr>
+              <th>Hot product</th><th style="text-align:center;">Score</th>
+              <th style="text-align:center;">Listed</th><th style="width:36%;">Kapruka link</th>
+              <th style="text-align:center;">Match</th><th></th>
+            </tr></thead>
+            <tbody>${rows.map(hotRow).join('')}</tbody>
+          </table>
+        </div>` : emptyCard('No hot products yet. Approve one from <b>To review</b>.');
+    } else if (TAB === 'not_hot') {
+      rows.sort(byScore);
+      board.innerHTML = rows.length ? `
+        <div class="week-body" style="display:block;border-radius:14px;border-top:1px solid var(--border);">
+          <table class="products-table">
+            <thead><tr><th>Product and why</th><th style="text-align:center;">Score</th><th></th></tr></thead>
+            <tbody>${rows.map(notHotRow).join('')}</tbody>
+          </table>
+        </div>` : emptyCard('Nothing here.');
+    } else {
+      board.innerHTML = `
+        <div class="ideas-bar">
+          <input type="text" id="ideaFocus" placeholder="Optional focus, e.g. Christmas gifts, power cuts, kids, kitchen">
+          <button class="add-btn" id="ideasBtn" onclick="loadIdeas()">Get ideas</button>
+        </div>
+        <div class="note-small">Ideas come from the AI's general knowledge, not live sales data. They are things to go and look for.
+          Find a real listing, paste its link, and the evaluator scores the real page.</div>
+        ${IDEAS.length
+          ? `<div class="idea-grid">${IDEAS.map(ideaCard).join('')}</div>`
+          : emptyCard('Press <b>Get ideas</b> for products worth looking for.')}`;
     }
-
-    board.innerHTML = groupByWeek(ALL).map(([week, items]) => {
-      const done = items.filter(p => p.listed).length;
-      const pending = items.length - done;
-      const pct = items.length ? Math.round((done / items.length) * 100) : 0;
-      const isCurrent = week === thisWeek;
-      const open = openWeeks.has(week) || isCurrent;
-      if (isCurrent) openWeeks.add(week);
-
-      const rows = items.map(p => `
-        <tr data-id="${p.id}" class="${p.listed ? 'done' : ''}">
-          <td class="product-name">
-            <a class="product-link" href="${esc(p.product_link)}" target="_blank" rel="noopener"
-               title="${esc(p.product_link)}">${esc(productNameFromLink(p.product_link))} ↗</a>
-          </td>
-          <td style="text-align:center;width:70px;">
-            <input type="checkbox" ${p.listed ? 'checked' : ''}
-                   onchange="toggleListed(${p.id}, this.checked)">
-          </td>
-          <td>
-            <input class="cell-input" type="text" placeholder="Paste Kapruka link…"
-                   value="${esc(p.kapruka_link || '')}"
-                   onblur="saveKaprukaLink(${p.id}, this.value)">
-          </td>
-          <td style="text-align:center;white-space:nowrap;">${matchBadge(p)}</td>
-          <td style="width:36px;text-align:center;">
-            <button class="row-del" title="Delete" onclick="removeRow(${p.id})">✕</button>
-          </td>
-        </tr>`).join('');
-
-      return `
-        <div class="week-block ${open ? 'open' : ''} ${isCurrent ? 'current' : ''}" data-week="${week}">
-          <div class="week-head" onclick="toggleWeek('${week}')">
-            <span class="week-caret">▶</span>
-            <span class="week-title">Week of ${weekLabel(week)}</span>
-            ${isCurrent ? '<span class="week-current-tag">This week</span>' : ''}
-            <div class="week-badges">
-              <span class="badge badge-suggested">📦 ${items.length} suggested</span>
-              <span class="badge ${done ? 'badge-fulfilled' : 'badge-zero'}">✅ ${done} listed</span>
-              <span class="badge ${pending ? 'badge-pending' : 'badge-zero'}">⏳ ${pending} pending</span>
-              <div class="week-progress" title="${pct}% listed"><div style="width:${pct}%"></div></div>
-            </div>
-          </div>
-          <div class="week-body">
-            <table class="products-table">
-              <thead><tr>
-                <th>Suggested product</th>
-                <th style="text-align:center;width:70px;">Listed</th>
-                <th style="width:40%;">Kapruka link</th>
-                <th style="text-align:center;">Match</th>
-                <th></th>
-              </tr></thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>
-        </div>`;
-    }).join('');
   }
 
-  function toggleWeek(week) {
-    if (openWeeks.has(week)) openWeeks.delete(week);
-    else openWeeks.add(week);
-    const block = document.querySelector(`.week-block[data-week="${week}"]`);
-    if (block) block.classList.toggle('open');
+  // ── Scoring actions ──────────────────────────────────────────────────────
+  async function scoreRow(row) {
+    busy.add(row.id);
+    try {
+      const patch = await evaluateAndSaveHotProduct(row);
+      Object.assign(row, patch);
+      return true;
+    } finally { busy.delete(row.id); }
   }
 
-  // ── Actions ──────────────────────────────────────────────────────────────
   async function submitSuggestion() {
     const link = $('fLink').value.trim();
     if (!link) { $('fLink').focus(); return; }
+    const norm = (u) => u.split('#')[0].split('?')[0].replace(/\/$/, '');
+    const dup = ALL.find(p => norm(p.product_link) === norm(link));
+    if (dup) { alert(`Already on the board: "${nameOf(dup)}" (${statusOf(dup).replace('_', ' ')}).`); return; }
 
     $('addBtn').disabled = true;
+    $('addBtn').textContent = 'Scoring…';
     try {
-      await addHotProduct({ product_link: link });
+      const row = await addHotProduct({ product_link: link });
+      ALL.unshift(row);
       $('fLink').value = '';
-      await reload();
-      showSaveStatus('✓ Added');
-      $('fLink').focus();
+      try {
+        await scoreRow(row);
+        showSaveStatus(row.hot_status === 'review' ? `✓ Scored ${row.eval_score}: to review` : `✓ Scored ${row.eval_score}: not hot`);
+        TAB = row.hot_status;
+      } catch (err) {
+        alert('Added, but scoring failed: ' + (err.message || err) + '\nIt stays in Unscored and can be scored again.');
+      }
+      renderStats(); renderBoard();
     } catch (err) {
       alert('Could not add: ' + (err.message || err));
     } finally {
       $('addBtn').disabled = false;
+      $('addBtn').textContent = 'Add & score';
     }
   }
 
-  // Tick / untick "Listed". Unticking also clears the Kapruka link.
+  async function rescore(id) {
+    const row = ALL.find(p => p.id === id);
+    if (!row) return;
+    renderBoard();
+    busy.add(id); renderBoard();
+    try {
+      await scoreRow(row);
+      showSaveStatus('✓ Re-scored');
+    } catch (err) {
+      alert('Scoring failed: ' + (err.message || err));
+    }
+    renderStats(); renderBoard();
+  }
+
+  // Score everything still unscored: 3 at a time, with progress.
+  async function scoreAllUnscored() {
+    const queue = ALL.filter(p => statusOf(p) === 'new');
+    if (!queue.length) return;
+    if (queue.length > 20 && !confirm(`Score ${queue.length} products? This uses the AI once per product.`)) return;
+    $('scoreAllBtn').disabled = true;
+    let done = 0, failed = 0, firstErr = '';
+    const total = queue.length;
+    const tick = () => { $('unscoredProgress').textContent = ` Scoring… ${done + failed} of ${total}${failed ? ` (${failed} failed)` : ''}`; };
+    tick();
+    const worker = async () => {
+      while (queue.length) {
+        const row = queue.shift();
+        try { await scoreRow(row); done++; }
+        catch (e) { failed++; firstErr = firstErr || (e.message || String(e)); }
+        tick(); renderStats();
+        if (TAB !== 'ideas') renderBoard();
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    $('scoreAllBtn').disabled = false;
+    $('unscoredProgress').textContent = failed ? ` ${failed} failed: ${firstErr}` : '';
+    renderStats(); renderBoard();
+    showSaveStatus(`✓ Scored ${done}`);
+  }
+
+  // ── Review actions ───────────────────────────────────────────────────────
+  async function decide(id, status) {
+    const row = ALL.find(p => p.id === id);
+    if (!row) return;
+    const patch = { hot_status: status, decided_at: new Date().toISOString() };
+    try {
+      await updateHotProduct(id, patch);
+      Object.assign(row, patch);
+      renderStats(); renderBoard();
+      showSaveStatus(status === 'hot' ? '🔥 Approved' : status === 'review' ? '✓ Moved to review' : '✓ Rejected');
+    } catch (err) {
+      alert('Could not save: ' + (err.message || err));
+    }
+  }
+
+  // Slider moved: update the numbers live without redrawing (keeps the drag smooth).
+  function critInput(id, key, val) {
+    const row = ALL.find(p => p.id === id);
+    if (!row) return;
+    row.eval_scores = { ...(row.eval_scores || {}), [key]: Number(val) };
+    row.eval_score = hotScoreFrom(row.eval_scores, row.eval_ordinary);
+    $(`v-${id}-${key}`).textContent = val;
+    const r = $(`ring-${id}`);
+    r.className = 'score-ring ' + ringClass(row.eval_score);
+    r.innerHTML = `${row.eval_score}<small>of 100</small>`;
+  }
+
+  async function critSave(id) {
+    const row = ALL.find(p => p.id === id);
+    if (!row) return;
+    try {
+      row.eval_overridden = true;
+      await updateHotProduct(id, { eval_scores: row.eval_scores, eval_score: row.eval_score, eval_overridden: true });
+      showSaveStatus('✓ Score updated');
+    } catch (err) { alert('Could not save: ' + (err.message || err)); }
+  }
+
+  async function toggleOrdinary(id, on) {
+    const row = ALL.find(p => p.id === id);
+    if (!row) return;
+    row.eval_ordinary = on;
+    row.eval_score = hotScoreFrom(row.eval_scores, on);
+    row.eval_overridden = true;
+    try {
+      await updateHotProduct(id, { eval_ordinary: on, eval_score: row.eval_score, eval_overridden: true });
+      renderBoard(); showSaveStatus('✓ Score updated');
+    } catch (err) { alert('Could not save: ' + (err.message || err)); }
+  }
+
+  // ── Hot tab actions (listing + match, unchanged behaviour) ───────────────
   async function toggleListed(id, listed) {
     try {
-      // Unticking clears the Kapruka link and the match result with it.
       const patch = listed
         ? { listed: true }
         : { listed: false, kapruka_link: null, kapruka_title: null, match_rate: null };
       await updateHotProduct(id, patch);
       const row = ALL.find(p => p.id === id);
       if (row) Object.assign(row, patch);
-      renderStats();
-      renderBoard();
-      showSaveStatus();
+      renderStats(); renderBoard(); showSaveStatus();
     } catch (err) {
       alert('Could not save: ' + (err.message || err));
       renderBoard();
@@ -543,33 +819,28 @@
   async function saveKaprukaLink(id, value) {
     const row = ALL.find(p => p.id === id);
     const clean = value.trim();
-    if (row && (row.kapruka_link || '') === clean) return; // no change
+    if (row && (row.kapruka_link || '') === clean) return;
     try {
-      // Clearing the link also wipes the match result.
       const patch = clean
         ? { kapruka_link: clean, listed: true }
         : { kapruka_link: null, listed: false, kapruka_title: null, match_rate: null };
       await updateHotProduct(id, patch);
       if (row) Object.assign(row, patch);
-      renderStats();
-      renderBoard();
-      showSaveStatus();
+      renderStats(); renderBoard(); showSaveStatus();
     } catch (err) {
       alert('Could not save: ' + (err.message || err));
       return;
     }
-    // With both links present, score how well they match.
     if (clean && row) runComparison(id, row.product_link, clean);
   }
 
-  // Check whether the Kapruka listing matches the suggested product, store the rate.
   async function runComparison(id, suggestedUrl, kaprukaUrl) {
     comparing.add(id);
     renderBoard();
     try {
       const r = await compareHotProduct(suggestedUrl, kaprukaUrl);
+      // suggested_title is the evaluator's name now, so don't overwrite it here.
       const patch = {
-        suggested_title: r.suggestedTitle ?? null,
         kapruka_title: r.kaprukaTitle ?? null,
         match_rate: r.matchRate ?? null,
         compared_at: new Date().toISOString(),
@@ -589,35 +860,66 @@
 
   async function removeRow(id) {
     const row = ALL.find(p => p.id === id);
-    const label = row ? productNameFromLink(row.product_link) : 'this suggestion';
-    if (!confirm(`Delete "${label}"?`)) return;
+    if (!confirm(`Delete "${row ? nameOf(row) : 'this suggestion'}"? This cannot be undone.`)) return;
     try {
       await deleteHotProduct(id);
       ALL = ALL.filter(p => p.id !== id);
-      renderStats();
-      renderBoard();
-      showSaveStatus('✓ Deleted');
+      renderStats(); renderBoard(); showSaveStatus('✓ Deleted');
     } catch (err) {
       alert('Could not delete: ' + (err.message || err));
     }
   }
 
+  // ── Ideas ────────────────────────────────────────────────────────────────
+  function saveIdeas() { try { sessionStorage.setItem('hotIdeas', JSON.stringify(IDEAS)); } catch {} }
+
+  async function loadIdeas() {
+    const focus = ($('ideaFocus')?.value || '').trim();
+    const names = (st, n) => ALL.filter(p => statusOf(p) === st && p.suggested_title).sort(byScore).slice(0, n).map(nameOf);
+    const have = ALL.map(nameOf).slice(0, 150);
+    $('ideasBtn').disabled = true; $('ideasBtn').textContent = 'Thinking…';
+    try {
+      IDEAS = await suggestHotProductIdeas({
+        have, liked: names('hot', 25), avoid: names('not_hot', 40).slice(-40), focus, count: 8,
+      });
+      saveIdeas();
+    } catch (err) {
+      alert('Could not get ideas: ' + (err.message || err));
+    }
+    renderBoard();
+    if ($('ideaFocus')) $('ideaFocus').value = focus;
+  }
+
+  function dismissIdea(idx) { IDEAS.splice(idx, 1); saveIdeas(); renderBoard(); }
+
+  async function addIdeaLink(idx) {
+    const input = $('ideaLink' + idx);
+    const link = (input?.value || '').trim();
+    if (!/^https?:\/\//i.test(link)) { alert('Paste the full product link (starting with http).'); return; }
+    $('fLink').value = link;
+    IDEAS.splice(idx, 1); saveIdeas();
+    await submitSuggestion();
+  }
+
   // ── Load ─────────────────────────────────────────────────────────────────
   async function reload() {
     ALL = await getAllHotProducts();
-    renderStats();
-    renderBoard();
+    renderStats(); renderBoard();
   }
 
   window.onload = async () => {
-    if (!isConfigured()) {
-      $('configWarn').style.display = 'block';
-      return;
-    }
-    $('weekTarget').textContent = WEEKLY_TARGET;
+    if (!isConfigured()) { $('configWarn').style.display = 'block'; return; }
+    try { IDEAS = JSON.parse(sessionStorage.getItem('hotIdeas') || '[]'); } catch { IDEAS = []; }
     showLoading();
     try {
-      await reload();
+      ALL = await getAllHotProducts();
+      if (ALL.length && !('hot_status' in ALL[0])) {
+        $('configWarn').style.display = 'block';
+        $('configWarn').innerHTML = '⚙️ <b>One-time setup.</b> Run <code>sql/hot_products_evaluator.sql</code> in the Supabase SQL Editor, then refresh this page.';
+        return;
+      }
+      TAB = counts().review > 0 ? 'review' : 'hot';
+      renderStats(); renderBoard();
     } catch (err) {
       $('configWarn').style.display = 'block';
       $('configWarn').innerHTML = '⚠️ Could not reach Supabase: ' + esc(err.message || err);

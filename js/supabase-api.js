@@ -2654,7 +2654,8 @@ async function addHotProduct(productData) {
     week_start: productData.week_start || productData.weekStart || currentWeekStart(),
     product_link: productData.product_link || productData.productLink,
     listed: false,
-    kapruka_link: null
+    kapruka_link: null,
+    hot_status: 'new'          // scored by the evaluator right after adding
   };
   const result = await supabaseQuery('hot_products', 'POST', data);
   return result[0];
@@ -2665,7 +2666,84 @@ async function addHotProduct(productData) {
 // Also passes through the match columns (filled by the match service).
 const HOT_PRICE_FIELDS = [
   'suggested_title', 'kapruka_title', 'match_rate', 'compared_at',
+  // Hot-product evaluator (sql/hot_products_evaluator.sql)
+  'hot_status', 'eval_score', 'eval_scores', 'eval_reasons', 'eval_summary',
+  'eval_ordinary', 'eval_overridden', 'image_url', 'sourcing_hint',
+  'suggested_price', 'evaluated_at', 'decided_at',
 ];
+
+// ── Hot product evaluator ────────────────────────────────────────────────
+// A suggestion is scored 0–100 on five criteria. Score >= HOT_REVIEW_THRESHOLD
+// goes to the review queue; a person then approves it to "hot". Weights must
+// match functions/api/evaluate-hot-product.js.
+const HOT_REVIEW_THRESHOLD = 70;
+const HOT_CRITERIA = [
+  { key: 'problem',    label: 'Solves a problem', weight: 30 },
+  { key: 'unique',     label: 'Unique',           weight: 25 },
+  { key: 'innovative', label: 'Innovative',       weight: 20 },
+  { key: 'wow',        label: 'Wow / demo-able',  weight: 15 },
+  { key: 'sourceable', label: 'Sourceable in SL', weight: 10 },
+];
+const HOT_ORDINARY_CAP = 49;
+
+function hotScoreFrom(scores, ordinary) {
+  let t = 0;
+  for (const c of HOT_CRITERIA) t += (Math.max(0, Math.min(10, Number(scores?.[c.key]) || 0)) / 10) * c.weight;
+  t = Math.round(t);
+  return ordinary ? Math.min(t, HOT_ORDINARY_CAP) : t;
+}
+
+// Where a freshly scored product goes.
+function hotStatusForScore(score) {
+  return score >= HOT_REVIEW_THRESHOLD ? 'review' : 'not_hot';
+}
+
+// Ask the evaluator to read + score a link. Throws with the server's message.
+async function evaluateHotProductLink(url) {
+  const res = await fetch('/api/evaluate-hot-product', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+  let data = {};
+  try { data = await res.json(); } catch { /* non-JSON error page */ }
+  if (!res.ok) throw new Error(data.error || `Evaluator error (${res.status})`);
+  return data;
+}
+
+// Score one stored row and save the result. Returns the patch that was saved.
+async function evaluateAndSaveHotProduct(row) {
+  const r = await evaluateHotProductLink(row.product_link);
+  const patch = {
+    suggested_title: r.product_name,
+    image_url: r.image_url,
+    eval_score: r.score,
+    eval_scores: r.scores,
+    eval_reasons: r.reasons,
+    eval_summary: (r.confidence === 'low' ? '[Page not readable, rough guess] ' : '') + r.summary,
+    eval_ordinary: r.ordinary,
+    eval_overridden: false,
+    sourcing_hint: r.sourcing_hint,
+    suggested_price: r.est_price_lkr,
+    evaluated_at: new Date().toISOString(),
+    hot_status: hotStatusForScore(r.score),
+  };
+  await updateHotProduct(row.id, patch);
+  return patch;
+}
+
+// Ask the model for NEW product ideas to go and find (no links, not verified).
+async function suggestHotProductIdeas({ have, liked, avoid, focus, count }) {
+  const res = await fetch('/api/suggest-hot-products', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ have, liked, avoid, focus, count }),
+  });
+  let data = {};
+  try { data = await res.json(); } catch { /* non-JSON error page */ }
+  if (!res.ok) throw new Error(data.error || `Ideas error (${res.status})`);
+  return data.ideas || [];
+}
 
 async function updateHotProduct(productId, updateData) {
   const data = {};
