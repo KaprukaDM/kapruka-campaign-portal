@@ -262,7 +262,7 @@ async function importScoutFindings() {
       week_start: mondayStr(), product_link: link.href, listed: false, hot_status: 'new',
       suggested_title: String(title).trim().slice(0, 160),
       suggested_price: Number.isFinite(price_lkr) && price_lkr > 0 ? price_lkr : null,
-      eval_summary: String(reason || '').slice(0, 300) || null,
+      eval_summary: `Codex scout: ${String(reason || '').trim()}`.slice(0, 300),
     };
   });
   const seen = new Set();

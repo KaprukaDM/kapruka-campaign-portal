@@ -444,6 +444,8 @@
   let TAB = 'review';
   let IDEAS = [];                // AI ideas (not stored in the database)
   const busy = new Set();        // ids being scored right now
+  const scoutAttempts = new Set();
+  let scoutScoring = false;
   const comparing = new Set();   // ids whose suggested<->kapruka match check is running
 
   const $ = (id) => document.getElementById(id);
@@ -463,6 +465,8 @@
   }
 
   const statusOf = (p) => p.hot_status || 'new';
+  const pendingScout = (p) => statusOf(p) === 'new' &&
+    /^(Codex scout:|Daraz scan reported \d+ sold and a )/.test(p.eval_summary || '');
   const scanTag = (p) => p.source === 'daraz_scan' ? '<span class="tag edit" title="Found by the scheduled Daraz scan">🔍 Daraz scan</span>' : '';
   const nameOf = (p) => p.suggested_title || productNameFromLink(p.product_link);
   const byScore = (a, b) => (b.eval_score ?? -1) - (a.eval_score ?? -1);
@@ -691,7 +695,7 @@
   async function scoreRow(row) {
     busy.add(row.id);
     try {
-      const patch = await evaluateAndSaveHotProduct(row);
+      const patch = await evaluateAndSaveHotProduct(row, { publishHot: pendingScout(row) });
       Object.assign(row, patch);
       return true;
     } finally { busy.delete(row.id); }
@@ -742,7 +746,7 @@
 
   // Score everything still unscored: 3 at a time, with progress.
   async function scoreAllUnscored() {
-    const queue = ALL.filter(p => statusOf(p) === 'new');
+    const queue = ALL.filter(p => statusOf(p) === 'new' && !busy.has(p.id));
     if (!queue.length) return;
     if (queue.length > 20 && !confirm(`Score ${queue.length} products? This uses the AI once per product.`)) return;
     $('scoreAllBtn').disabled = true;
@@ -753,6 +757,7 @@
     const worker = async () => {
       while (queue.length) {
         const row = queue.shift();
+        if (statusOf(row) !== 'new' || busy.has(row.id)) { done++; tick(); continue; }
         try { await scoreRow(row); done++; }
         catch (e) { failed++; firstErr = firstErr || (e.message || String(e)); }
         tick(); renderStats();
@@ -923,6 +928,37 @@
     renderStats(); renderBoard();
   }
 
+  async function scoreNewScoutFindings() {
+    if (document.hidden || scoutScoring || busy.size || $('scoreAllBtn').disabled) return;
+    scoutScoring = true;
+    try {
+      const fresh = await getAllHotProducts();
+      for (const candidate of fresh.filter(pendingScout)) {
+        if (document.hidden || $('scoreAllBtn').disabled) break;
+        if (scoutAttempts.has(candidate.id) || busy.has(candidate.id)) continue;
+        const existing = ALL.find(p => p.id === candidate.id);
+        if (existing && !pendingScout(existing)) continue;
+        const row = existing || candidate;
+        if (!existing) ALL.push(row);
+        scoutAttempts.add(row.id);
+        try {
+          await scoreRow(row);
+          renderStats(); renderBoard();
+          showSaveStatus(row.hot_status === 'hot' ? 'Scout finding published to Hot' : 'Scout finding scored: Not hot');
+        } catch (err) {
+          renderStats(); renderBoard();
+          $('unscoredProgress').textContent = ' Scout scoring failed: ' + (err.message || err);
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 5000));
+      }
+    } catch (err) {
+      console.warn('Could not refresh scout findings', err);
+    } finally {
+      scoutScoring = false;
+    }
+  }
+
   window.onload = async () => {
     if (!isConfigured()) { $('configWarn').style.display = 'block'; return; }
     try { IDEAS = JSON.parse(sessionStorage.getItem('hotIdeas') || '[]'); } catch { IDEAS = []; }
@@ -936,6 +972,8 @@
       }
       TAB = counts().review > 0 ? 'review' : 'hot';
       renderStats(); renderBoard();
+      void scoreNewScoutFindings();
+      setInterval(scoreNewScoutFindings, 30000);
     } catch (err) {
       $('configWarn').style.display = 'block';
       $('configWarn').innerHTML = '⚠️ Could not reach Supabase: ' + esc(err.message || err);

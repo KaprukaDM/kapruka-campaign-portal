@@ -2713,7 +2713,7 @@ async function evaluateHotProductLink(url) {
 }
 
 // Score one stored row and save the result. Returns the patch that was saved.
-async function evaluateAndSaveHotProduct(row) {
+async function evaluateAndSaveHotProduct(row, { publishHot = false } = {}) {
   const r = await evaluateHotProductLink(row.product_link);
   const patch = {
     suggested_title: r.product_name,
@@ -2725,9 +2725,9 @@ async function evaluateAndSaveHotProduct(row) {
     eval_ordinary: r.ordinary,
     eval_overridden: false,
     sourcing_hint: r.sourcing_hint,
-    suggested_price: r.est_price_lkr,
+    suggested_price: r.est_price_lkr ?? row.suggested_price ?? null,
     evaluated_at: new Date().toISOString(),
-    hot_status: hotStatusForScore(r.score),
+    hot_status: publishHot && r.score >= HOT_REVIEW_THRESHOLD ? 'hot' : hotStatusForScore(r.score),
   };
   await updateHotProduct(row.id, patch);
   return patch;
