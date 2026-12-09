@@ -191,7 +191,7 @@ async function main() {
   console.log(`New candidates to score: ${picked.length}`);
 
   if (NO_AI) {
-    picked.forEach(c => console.log(`  Rs ${c.price}  sold ${c.sold}  ${c.rating}★  ${c.name.slice(0, 70)}  [${c.keyword}]`));
+    picked.forEach(c => console.log(`  ${c.name} | LKR ${c.price} | Sold: ${c.sold} | Rating: ${c.rating} | ${c.url}`));
     return;
   }
 
