@@ -235,4 +235,57 @@ async function main() {
   if (consecutiveFails >= 3) throw new Error('Stopped early: 3 failures in a row (check OPENAI_API_KEY and the SQL migration).');
 }
 
-main().catch(e => { console.error('Scan failed:', e.message); process.exit(1); });
+async function importScoutFindings() {
+  let input = '';
+  process.stdin.setEncoding('utf8');
+  for await (const chunk of process.stdin) {
+    input += chunk;
+    if (input.length > 65536) throw new Error('Scout input is too large.');
+  }
+  const findings = JSON.parse(input.replace(/^\uFEFF/, ''));
+  if (!Array.isArray(findings) || findings.length < 1 || findings.length > 20) {
+    throw new Error('Expected a JSON array of 1 to 20 scout findings.');
+  }
+  const keyFor = (link) => {
+    const u = new URL(link);
+    const host = u.hostname.replace(/^www\./, '');
+    const id = host === 'daraz.lk' && itemIdOf(u.pathname);
+    return id ? `daraz:${id}` : host + u.pathname.replace(/\/$/, '') + u.search;
+  };
+  const rows = findings.map(({ title, url, price_lkr, reason }) => {
+    const link = new URL(url);
+    if (!['http:', 'https:'].includes(link.protocol) || link.username || link.password || !String(title || '').trim()) {
+      throw new Error('Each finding must have a title and an HTTP(S) product link.');
+    }
+    link.hash = '';
+    return {
+      week_start: mondayStr(), product_link: link.href, listed: false, hot_status: 'new',
+      suggested_title: String(title).trim().slice(0, 160),
+      suggested_price: Number.isFinite(price_lkr) && price_lkr > 0 ? price_lkr : null,
+      eval_summary: String(reason || '').slice(0, 300) || null,
+    };
+  });
+  const seen = new Set();
+  for (let offset = 0; ; offset += 500) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/hot_products?select=product_link&order=id&limit=500&offset=${offset}`, { headers: sbHeaders });
+    if (!res.ok) throw new Error(`Supabase read failed (${res.status}): ${await res.text()}`);
+    const page = await res.json();
+    for (const row of page) {
+      try { seen.add(keyFor(row.product_link)); } catch { /* Ignore invalid legacy links. */ }
+    }
+    if (page.length < 500) break;
+  }
+  let added = 0;
+  for (const row of rows) {
+    const key = keyFor(row.product_link);
+    if (seen.has(key)) continue;
+    await saveRow(row);
+    added++;
+    seen.add(key);
+    console.log(`Added to Unscored: ${row.suggested_title}`);
+  }
+  console.log(`Scout import: ${added} added, ${rows.length - added} already on the board or duplicated.`);
+}
+
+const run = args.includes('--import-scout') ? importScoutFindings : main;
+run().catch(e => { console.error('Scan failed:', e.message); process.exit(1); });

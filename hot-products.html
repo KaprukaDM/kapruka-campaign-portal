@@ -426,6 +426,7 @@
 
   <!-- Tabs -->
   <div class="tabs" id="tabs">
+    <button class="tab" data-tab="new" onclick="setTab('new')">Unscored</button>
     <button class="tab" data-tab="review" onclick="setTab('review')">To review <span class="tab-n" id="tnReview">0</span></button>
     <button class="tab" data-tab="hot" onclick="setTab('hot')">🔥 Hot <span class="tab-n" id="tnHot">0</span></button>
     <button class="tab" data-tab="ideas" onclick="setTab('ideas')">💡 Ideas</button>
@@ -636,7 +637,17 @@
     const board = $('board');
     const rows = ALL.filter(p => statusOf(p) === TAB);
 
-    if (TAB === 'review') {
+    if (TAB === 'new') {
+      board.innerHTML = rows.length ? rows.slice().reverse().map(p => `
+        <div class="pcard">
+          ${imgHtml(p)}
+          <div>
+            <a class="pname" href="${esc(p.product_link)}" target="_blank" rel="noopener">${esc(nameOf(p))}</a>
+            <div class="pmeta">${metaLine(p)}</div>
+            <div class="psummary">${esc(p.eval_summary || '')}</div>
+          </div>
+        </div>`).join('') : emptyCard('No unscored products.');
+    } else if (TAB === 'review') {
       rows.sort(byScore);
       board.innerHTML = rows.length ? rows.map(reviewCard).join('')
         : emptyCard('Nothing waiting. Suggest a product above, or open 💡 Ideas for new things to look for.');
