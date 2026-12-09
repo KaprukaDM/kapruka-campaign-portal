@@ -1,0 +1,37 @@
+name: Hot Product Scan (Daraz)
+
+on:
+  schedule:
+    - cron: '30 1 * * *'   # daily, 01:30 UTC = 7:00 AM Sri Lanka
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (score and log, save nothing)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: hot-product-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Scan Daraz and queue hot-product candidates for approval
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ secrets.OPENAI_MODEL }}
+          MAX_EVALS: '12'
+          KEYWORDS_PER_RUN: '5'
+          EVAL_CONCURRENCY: '1'
+          EVAL_DELAY_MS: '5000'
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: node scripts/hot-product-scan.mjs

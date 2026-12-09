@@ -28,3 +28,8 @@ update hot_products set hot_status = 'new' where hot_status is null;
 
 create index if not exists hot_products_status_score_idx
   on hot_products (hot_status, eval_score desc);
+
+-- Scheduled Daraz scan (scripts/hot-product-scan.mjs): where a row came from.
+alter table hot_products
+  add column if not exists source      text,     -- 'daraz_scan' for scanner finds, null for manual suggestions
+  add column if not exists source_meta jsonb;    -- {sold, rating, reviews, keyword, location}

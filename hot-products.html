@@ -461,6 +461,7 @@
   }
 
   const statusOf = (p) => p.hot_status || 'new';
+  const scanTag = (p) => p.source === 'daraz_scan' ? '<span class="tag edit" title="Found by the scheduled Daraz scan">🔍 Daraz scan</span>' : '';
   const nameOf = (p) => p.suggested_title || productNameFromLink(p.product_link);
   const byScore = (a, b) => (b.eval_score ?? -1) - (a.eval_score ?? -1);
   const ringClass = (s) => s >= HOT_REVIEW_THRESHOLD ? 'hi' : s >= 50 ? 'mid' : 'lo';
@@ -519,7 +520,9 @@
   }
 
   function metaLine(p) {
-    return [fmtLkr(p.suggested_price), p.sourcing_hint, hostOf(p.product_link)].filter(Boolean).map(esc).join(' · ');
+    const m = p.source_meta || {};
+    const demand = m.sold ? `${Number(m.sold).toLocaleString('en-US')} sold${m.rating ? ' · ' + Number(m.rating).toFixed(1) + '★' : ''}` : '';
+    return [fmtLkr(p.suggested_price), demand, p.sourcing_hint, hostOf(p.product_link)].filter(Boolean).map(esc).join(' · ');
   }
   function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } }
 
@@ -543,6 +546,7 @@
         ${imgHtml(p)}
         <div>
           <a class="pname" href="${esc(p.product_link)}" target="_blank" rel="noopener">${esc(nameOf(p))} ↗</a>
+          ${scanTag(p)}
           ${p.eval_overridden ? '<span class="tag edit">scores edited</span>' : ''}
           <div class="pmeta">${metaLine(p)}</div>
           <div class="psummary">${esc(p.eval_summary || '')}</div>
@@ -566,7 +570,7 @@
       <tr data-id="${p.id}" class="${p.listed ? 'done' : ''}">
         <td class="product-name">
           <a class="product-link" href="${esc(p.product_link)}" target="_blank" rel="noopener"
-             title="${esc(p.product_link)}">${esc(nameOf(p))} ↗</a>
+             title="${esc(p.product_link)}">${esc(nameOf(p))} ↗</a>${scanTag(p)}
           <div class="price-line">${metaLine(p)}</div>
         </td>
         <td style="text-align:center;width:70px;"><span class="mini-score">${p.eval_score ?? '—'}</span></td>
