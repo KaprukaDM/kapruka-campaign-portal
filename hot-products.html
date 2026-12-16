@@ -944,7 +944,7 @@
         try {
           await scoreRow(row);
           renderStats(); renderBoard();
-          showSaveStatus(row.hot_status === 'hot' ? 'Scout finding published to Hot' : 'Scout finding scored: Not hot');
+          showSaveStatus(row.hot_status === 'hot' ? 'Scout finding published to Hot' : 'Scout finding scored: To review');
         } catch (err) {
           renderStats(); renderBoard();
           $('unscoredProgress').textContent = ' Scout scoring failed: ' + (err.message || err);

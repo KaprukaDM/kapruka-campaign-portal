@@ -2727,7 +2727,9 @@ async function evaluateAndSaveHotProduct(row, { publishHot = false } = {}) {
     sourcing_hint: r.sourcing_hint,
     suggested_price: r.est_price_lkr ?? row.suggested_price ?? null,
     evaluated_at: new Date().toISOString(),
-    hot_status: publishHot && r.score >= HOT_REVIEW_THRESHOLD ? 'hot' : hotStatusForScore(r.score),
+    // Scout findings were already vetted by the scout: a high score publishes
+    // them, a low one still goes to a person instead of straight to Not hot.
+    hot_status: publishHot ? (r.score >= HOT_REVIEW_THRESHOLD ? 'hot' : 'review') : hotStatusForScore(r.score),
   };
   await updateHotProduct(row.id, patch);
   return patch;
