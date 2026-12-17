@@ -22,6 +22,7 @@
 //   --keywords "a,b" search these instead of the rotating set
 // ═══════════════════════════════════════════════════════════════
 import { evaluate, buildResult, REVIEW_THRESHOLD } from '../functions/_lib/hot-eval.mjs';
+import { extractImage, extractPhones, fetchHtml, fetchHtmlViaReader } from '../functions/_lib/page-info.mjs';
 
 const SUPABASE_URL = 'https://ivllhheqqiseagmctfyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml2bGxoaGVxcWlzZWFnbWN0ZnlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg1NzQzMzksImV4cCI6MjA4NDE1MDMzOX0.OnkYNACtdknKDY2KqLfiGN0ORXpKaW906fD0TtSJlIk';
@@ -242,9 +243,13 @@ async function importScoutFindings() {
     input += chunk;
     if (input.length > 65536) throw new Error('Scout input is too large.');
   }
-  const findings = JSON.parse(input.replace(/^\uFEFF/, ''));
-  if (!Array.isArray(findings) || findings.length < 1 || findings.length > 20) {
-    throw new Error('Expected a JSON array of 1 to 20 scout findings.');
+  const parsed = JSON.parse(input.replace(/^\uFEFF/, ''));
+  // Accepts a bare array of findings, or { findings: [...], partners: [...] }.
+  const findings = Array.isArray(parsed) ? parsed : (parsed.findings || []);
+  const partners = Array.isArray(parsed) ? [] : (parsed.partners || []);
+  if (!Array.isArray(findings) || !Array.isArray(partners) || findings.length > 20 || partners.length > 20
+      || findings.length + partners.length < 1) {
+    throw new Error('Expected a JSON array of 1 to 20 findings, or an object with findings and partners arrays.');
   }
   const keyFor = (link) => {
     const u = new URL(link);
@@ -275,16 +280,65 @@ async function importScoutFindings() {
     }
     if (page.length < 500) break;
   }
-  let added = 0;
+  let added = 0, withImage = 0;
   for (const row of rows) {
     const key = keyFor(row.product_link);
     if (seen.has(key)) continue;
+    // Fetch the product photo now so the card has one from the start.
+    let image = extractImage(await fetchHtml(row.product_link), row.product_link);
+    if (!image) image = extractImage(await fetchHtmlViaReader(row.product_link), row.product_link);
+    if (image) { row.image_url = image; withImage++; }
     await saveRow(row);
     added++;
     seen.add(key);
-    console.log(`Added to Ideas: ${row.suggested_title}`);
+    console.log(`Added to Ideas: ${row.suggested_title}${image ? '' : ' (no image found)'}`);
   }
-  console.log(`Scout import: ${added} added, ${rows.length - added} already on the board or duplicated.`);
+  console.log(`Scout import: ${added} added (${withImage} with an image), ${rows.length - added} already on the board or duplicated.`);
+  if (partners.length) await importPartnerLeads(partners);
+}
+
+// Websites the scout discovered, saved with their address and a contact number
+// so the team can approach them as partners. A missing number is looked up on
+// the site's own pages; one that cannot be found is left blank, never guessed.
+const MARKETPLACES = /(^|\.)(daraz\.lk|amazon\.|ebay\.|aliexpress\.|alibaba\.|temu\.|etsy\.|facebook\.|instagram\.|tiktok\.|pinterest\.|youtube\.|google\.)/i;
+
+async function importPartnerLeads(partners) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/scout_partner_leads?select=site_host&limit=5000`, { headers: sbHeaders });
+  if (!res.ok) {
+    console.log(`Partner leads NOT saved: the scout_partner_leads table is missing or unreadable (${res.status}). Run sql/scout_partner_leads.sql in Supabase once, then re-run the import for these sites.`);
+    return;
+  }
+  const have = new Set((await res.json()).map(r => r.site_host));
+  let added = 0, dup = 0, skipped = 0;
+  for (const p of partners) {
+    let site;
+    try { site = new URL(p.site_url || p.url); } catch { skipped++; console.log(`Skipped a partner with no valid site address: ${p.business_name || ''}`); continue; }
+    const host = site.hostname.replace(/^www\./, '').toLowerCase();
+    if (!['http:', 'https:'].includes(site.protocol) || MARKETPLACES.test(host)) { skipped++; console.log(`Skipped (marketplace or invalid): ${host}`); continue; }
+    if (have.has(host)) { dup++; continue; }
+    let phone = String(p.contact_phone || '').trim();
+    let email = String(p.contact_email || '').trim();
+    if (!phone) {
+      for (const path of ['', '/contact', '/contact-us', '/pages/contact', '/pages/contact-us', '/about-us']) {
+        const html = await fetchHtml(site.origin + path, { timeoutMs: 8000 });
+        const found = html ? extractPhones(html)[0] : '';
+        if (found) { phone = found; break; }
+      }
+    }
+    const row = {
+      site_host: host, site_url: site.origin,
+      business_name: String(p.business_name || host).trim().slice(0, 120),
+      contact_phone: phone || null, contact_email: email || null,
+      notes: String(p.notes || '').trim().slice(0, 300) || null,
+    };
+    const ins = await fetch(`${SUPABASE_URL}/rest/v1/scout_partner_leads`, {
+      method: 'POST', headers: { ...sbHeaders, Prefer: 'return=minimal' }, body: JSON.stringify(row),
+    });
+    if (!ins.ok) { console.log(`Partner lead failed for ${host} (${ins.status}): ${await ins.text()}`); continue; }
+    have.add(host); added++;
+    console.log(`Partner lead added: ${host}${phone ? ' · ' + phone : ' · no phone found'}`);
+  }
+  console.log(`Partner leads: ${added} added, ${dup} already saved, ${skipped} skipped.`);
 }
 
 const run = args.includes('--import-scout') ? importScoutFindings : main;

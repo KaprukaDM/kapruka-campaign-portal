@@ -2718,7 +2718,7 @@ async function evaluateAndSaveHotProduct(row, { status = null } = {}) {
   const r = await evaluateHotProductLink(row.product_link);
   const patch = {
     suggested_title: r.product_name,
-    image_url: r.image_url,
+    image_url: r.image_url || row.image_url || null,   // never wipe an image we already have
     eval_score: r.score,
     eval_scores: r.scores,
     eval_reasons: r.reasons,
@@ -2785,6 +2785,23 @@ async function compareHotProduct(suggestedUrl, kaprukaUrl) {
 
 async function deleteHotProduct(id) {
   await supabaseQuery(`hot_products?id=eq.${id}`, 'DELETE');
+  return { success: true };
+}
+
+// ── Partner leads: shops the scout discovered, to approach as partners ──
+// Needs sql/scout_partner_leads.sql to have been run once in Supabase.
+async function getPartnerLeads() {
+  return await supabaseQuery('scout_partner_leads?order=created_at.desc');
+}
+async function updatePartnerLead(id, patch) {
+  const data = {};
+  for (const k of ['status', 'contact_phone', 'contact_email', 'notes']) if (patch[k] !== undefined) data[k] = patch[k];
+  data.updated_at = new Date().toISOString();
+  await supabaseQuery(`scout_partner_leads?id=eq.${id}`, 'PATCH', data);
+  return { success: true };
+}
+async function deletePartnerLead(id) {
+  await supabaseQuery(`scout_partner_leads?id=eq.${id}`, 'DELETE');
   return { success: true };
 }
 

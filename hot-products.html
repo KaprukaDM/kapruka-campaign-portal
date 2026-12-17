@@ -431,6 +431,7 @@
     <button class="tab" data-tab="hot" onclick="setTab('hot')">🔥 Hot <span class="tab-n" id="tnHot">0</span></button>
     <button class="tab" data-tab="ideas" onclick="setTab('ideas')">💡 Ideas <span class="tab-n" id="tnIdeas">0</span></button>
     <button class="tab" data-tab="not_hot" onclick="setTab('not_hot')">Not hot <span class="tab-n" id="tnNot">0</span></button>
+    <button class="tab" data-tab="partners" onclick="setTab('partners')">🤝 Partners <span class="tab-n" id="tnPartners">0</span></button>
   </div>
 
   <div id="board"></div>
@@ -444,6 +445,8 @@
   let TAB = 'review';
   let IDEAS = [];                // AI ideas (not stored in the database)
   const busy = new Set();        // ids being scored right now
+  let PARTNERS = [];             // shops the scout found (scout_partner_leads)
+  let PARTNERS_OK = true;        // false when the table has not been created yet
   const comparing = new Set();   // ids whose suggested<->kapruka match check is running
 
   const $ = (id) => document.getElementById(id);
@@ -507,6 +510,7 @@
     $('tnHot').textContent = c.hot;
     $('tnNot').textContent = c.not_hot;
     $('tnIdeas').textContent = c.ideas;
+    $('tnPartners').textContent = PARTNERS.filter(l => l.status === 'new').length;
 
     const banner = $('unscoredBanner');
     banner.style.display = c.new > 0 ? 'flex' : 'none';
@@ -610,6 +614,29 @@
       </tr>`;
   }
 
+  const LEAD_STATUSES = [['new', 'New'], ['contacted', 'Contacted'], ['partner', 'Partner ✓'], ['declined', 'Declined']];
+
+  function partnerRow(l) {
+    const tel = String(l.contact_phone || '').replace(/[^\d+]/g, '');
+    return `
+      <tr data-id="${l.id}">
+        <td class="product-name">
+          <a class="product-link" href="${esc(l.site_url)}" target="_blank" rel="noopener">${esc(l.business_name || l.site_host)} ↗</a>
+          <div class="price-line">${esc(l.site_host)}${l.notes ? ' · ' + esc(l.notes) : ''}</div>
+        </td>
+        <td style="white-space:nowrap;">
+          ${tel ? `<a class="product-link" href="tel:${esc(tel)}">${esc(l.contact_phone)}</a>` : '<span style="color:var(--text-muted)">no number found</span>'}
+          ${l.contact_email ? `<div class="price-line"><a href="mailto:${esc(l.contact_email)}">${esc(l.contact_email)}</a></div>` : ''}
+        </td>
+        <td style="width:130px;">
+          <select class="cell-input" onchange="setLeadStatus(${l.id}, this.value)">
+            ${LEAD_STATUSES.map(([v, t]) => `<option value="${v}" ${l.status === v ? 'selected' : ''}>${t}</option>`).join('')}
+          </select>
+        </td>
+        <td style="width:36px;text-align:center;"><button class="row-del" title="Delete" onclick="removeLead(${l.id})">✕</button></td>
+      </tr>`;
+  }
+
   // A product the scout found: approve it into To review, or reject it.
   function scoutCard(p) {
     const b = busy.has(p.id);
@@ -696,6 +723,17 @@
             <tbody>${rows.map(notHotRow).join('')}</tbody>
           </table>
         </div>` : emptyCard('Nothing here.');
+    } else if (TAB === 'partners') {
+      board.innerHTML = !PARTNERS_OK
+        ? emptyCard('One-time setup: run <code>sql/scout_partner_leads.sql</code> in the Supabase SQL Editor, then refresh this page.')
+        : PARTNERS.length ? `
+          <div class="note-small"><b>Shops the scout discovered.</b> Call or email them about becoming a Kapruka partner, then set the status.</div>
+          <div class="week-body" style="display:block;border-radius:14px;border-top:1px solid var(--border);">
+            <table class="products-table">
+              <thead><tr><th>Shop</th><th>Contact</th><th>Status</th><th></th></tr></thead>
+              <tbody>${PARTNERS.map(partnerRow).join('')}</tbody>
+            </table>
+          </div>` : emptyCard('No partner leads yet. The scout adds a shop here whenever it discovers one.');
     } else {
       board.innerHTML = `
         ${rows.length ? `
@@ -945,6 +983,26 @@
     }
   }
 
+  // ── Partner leads ────────────────────────────────────────────────────────
+  async function loadPartners() {
+    try { PARTNERS = await getPartnerLeads(); PARTNERS_OK = true; }
+    catch (err) { PARTNERS = []; PARTNERS_OK = false; console.warn('Partner leads unavailable:', err.message || err); }
+  }
+
+  async function setLeadStatus(id, status) {
+    const l = PARTNERS.find(x => x.id === id);
+    if (!l) return;
+    try { await updatePartnerLead(id, { status }); l.status = status; renderStats(); showSaveStatus(); }
+    catch (err) { alert('Could not save: ' + (err.message || err)); renderBoard(); }
+  }
+
+  async function removeLead(id) {
+    const l = PARTNERS.find(x => x.id === id);
+    if (!confirm(`Delete "${l ? (l.business_name || l.site_host) : 'this lead'}"? This cannot be undone.`)) return;
+    try { await deletePartnerLead(id); PARTNERS = PARTNERS.filter(x => x.id !== id); renderStats(); renderBoard(); showSaveStatus('✓ Deleted'); }
+    catch (err) { alert('Could not delete: ' + (err.message || err)); }
+  }
+
   // ── Ideas ────────────────────────────────────────────────────────────────
   function saveIdeas() { try { sessionStorage.setItem('hotIdeas', JSON.stringify(IDEAS)); } catch {} }
 
@@ -986,7 +1044,10 @@
   async function refreshScoutFindings() {
     if (document.hidden || busy.size) return;
     try {
+      const before = PARTNERS.length;
+      await loadPartners();
       const fresh = (await getAllHotProducts()).filter(p => pendingScout(p) && !ALL.some(x => x.id === p.id));
+      if (PARTNERS.length !== before) { renderStats(); if (TAB === 'partners') renderBoard(); }
       if (!fresh.length) return;
       ALL.push(...fresh);
       renderStats();
@@ -1009,6 +1070,7 @@
         $('configWarn').innerHTML = '⚙️ <b>One-time setup.</b> Run <code>sql/hot_products_evaluator.sql</code> in the Supabase SQL Editor, then refresh this page.';
         return;
       }
+      await loadPartners();
       const c0 = counts();
       TAB = c0.review > 0 ? 'review' : c0.ideas > 0 ? 'ideas' : 'hot';
       renderStats(); renderBoard();

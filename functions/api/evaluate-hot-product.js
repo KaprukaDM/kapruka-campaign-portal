@@ -18,6 +18,7 @@
 // ============================================================================
 
 import { evaluate, buildResult, slugName } from '../_lib/hot-eval.mjs';
+import { extractImage, fetchHtmlViaReader } from '../_lib/page-info.mjs';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -47,16 +48,18 @@ async function readPage(url) {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' },
     });
     clearTimeout(timer);
-    if (!res.ok) return out;
+    if (!res.ok) {        // blocked page: the text stays unread, but try for a photo
+      out.image = extractImage(await fetchHtmlViaReader(url), url);
+      return out;
+    }
     const html = (await res.text()).slice(0, 600000);
     const meta = (re) => { const m = html.match(re); return m ? decodeEntities(m[1]).trim() : ''; };
     out.title = decodeEntities((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').trim().slice(0, 200);
     out.description = meta(/property=["']og:description["'][^>]*content=["']([^"']+)/i)
       || meta(/content=["']([^"']+)["'][^>]*property=["']og:description/i)
       || meta(/name=["']description["'][^>]*content=["']([^"']+)/i);
-    out.image = meta(/property=["']og:image["'][^>]*content=["']([^"']+)/i)
-      || meta(/content=["']([^"']+)["'][^>]*property=["']og:image/i);
-    if (out.image.startsWith('//')) out.image = 'https:' + out.image;
+    out.image = extractImage(html, res.url || url)
+      || extractImage(await fetchHtmlViaReader(url), url);
     out.price = meta(/"pdt_price"\s*:\s*"([^"]+)"/)
       || meta(/product:price:amount["']?\s+content=["']([^"']+)/i)
       || meta(/"price"\s*:\s*"?([\d.,]+)/);
