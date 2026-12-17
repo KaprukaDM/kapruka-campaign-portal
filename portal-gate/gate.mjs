@@ -100,8 +100,15 @@ http.createServer((req, res) => {
     const to = new URL('/api/tool-gate', PORTAL);
     to.searchParams.set('tool', tool.key);
     to.searchParams.set('next', u.pathname + u.search);
-    res.writeHead(302, { Location: to.toString(), 'Cache-Control': 'no-store' });
-    return res.end();
+    // An HTML hop instead of a 302: IIS ARR rewrites an absolute Location header to
+    // its own host, which would send the browser to pricelens instead of the portal.
+    const dest = to.toString();
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(
+      `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${dest.replace(/&/g, '&amp;')}">` +
+      `<title>Signing in…</title><p style="font-family:sans-serif">Signing in with your portal account… ` +
+      `<a href="${dest.replace(/&/g, '&amp;')}">continue</a></p><script>location.replace(${JSON.stringify(dest).replace(/</g, '\\u003c')})</script>`
+    );
   }
 
   // ---- proxy to the app
