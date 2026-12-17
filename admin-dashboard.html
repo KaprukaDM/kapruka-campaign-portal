@@ -7245,6 +7245,17 @@
     // text box; the spoken hook and on-screen text are for whoever edits the
     // video. Nothing is saved until "Save schedule".
     let pcalSocialSeoPackages = [];
+    let pcalSocialSeoLink = '';
+
+    // Product link with UTM, built from the product code typed in Primary text
+    // ("Product ID: ef_pc_..."). utm_medium = product code, same convention as
+    // the organic-winner ads.
+    function pcalBuildSocialSeoLink(text) {
+      const m = String(text || '').match(/\b(ef_[a-z0-9_]+)\b/i) || String(text || '').match(/product\s*id\s*[:\-]?\s*([a-z0-9_]+)/i);
+      if (!m) return '';
+      const code = m[1].toLowerCase();
+      return `https://www.kapruka.com/buyonline/-/kid/${code}?utm_source=social&utm_medium=${code}&utm_campaign=search_ranked`;
+    }
 
     async function pcalGenerateSocialSeo() {
       const btn = document.getElementById('pcalSocialSeoBtn');
@@ -7257,6 +7268,7 @@
         return;
       }
 
+      pcalSocialSeoLink = pcalBuildSocialSeoLink(textarea.value) || pcalSocialSeoLink;
       btn.disabled = true;
       panel.style.display = '';
       panel.innerHTML = '⏳ Checking whether this is a cake, flowers or gift post, then writing search-ranked copy…';
@@ -7290,6 +7302,7 @@
             <div><strong>Category:</strong> ${catLabel} · <strong>Product:</strong> ${pcalEscapeHtml(a.product || '—')}</div>
             <div style="color:#666;">Occasion: ${pcalEscapeHtml(a.occasion || '—')} · For: ${pcalEscapeHtml(a.recipient || '—')}${a.visible_price ? ` · Price seen: ${pcalEscapeHtml(a.visible_price)}` : ''}</div>
             <div style="color:#888;font-size:11px;">Search terms collected from Sri Lanka on ${pcalEscapeHtml(data.collected || '')}. Put the phrase in all four places below.</div>
+            <div style="font-size:11px;margin-top:2px;${pcalSocialSeoLink ? 'color:#2e7d32;' : 'color:#c62828;'}">${pcalSocialSeoLink ? 'Link: ' + pcalEscapeHtml(pcalSocialSeoLink) : 'No link: add a line like "Product ID: ef_pc_..." in Primary text, then Regenerate.'}</div>
           </div>`;
 
         const cards = pcalSocialSeoPackages.map((p, i) => `
@@ -7317,7 +7330,10 @@
     }
 
     function pcalSocialSeoCaption(p) {
-      return [p.caption_line1, p.caption_body].filter(Boolean).join('\n') + '\n\n' + (p.hashtags || []).join(' ');
+      // Line 1 (short hook) → link with UTM right below it → body → hashtags
+      return [p.caption_line1, pcalSocialSeoLink].filter(Boolean).join('\n')
+        + (p.caption_body ? '\n\n' + p.caption_body : '')
+        + '\n\n' + (p.hashtags || []).join(' ');
     }
 
     function pcalUseSocialSeo(i) {

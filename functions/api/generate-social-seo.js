@@ -104,10 +104,10 @@ ${formatBank(cat)}
 
 Rules:
 1. Each package is built around ONE exact TikTok phrase copied character-for-character from the bank above (lowercase is fine). Prefer higher-ranked phrases, but pick the one that truly fits the product, occasion and recipient (e.g. a birthday cake → a "birthday cake ..." phrase; a gift for a boyfriend → "gifts for your boyfriend in colombo").
-2. Put that exact phrase in: spoken_hook (said in the first 3 seconds), on_screen_text (opening frame, max ~8 words), and caption_line1 (must contain the phrase word for word, ideally leading with it).
+2. Put that exact phrase in: spoken_hook (said in the first 3 seconds), on_screen_text (opening frame, max ~8 words), and caption_line1 (must contain the phrase word for word, ideally leading with it). caption_line1 is the FIRST LINE people see, so keep it VERY SHORT: the phrase plus at most 2-3 powerful, direct words (max ~7 words total), no filler, no full sentence, no hashtags, no link.
 3. Use the four themes that win search: surprise delivery; place first ("colombo cake delivery" beats "cake colombo"); who it is for (boyfriend, girlfriend, boys, girls, family); and real price. The 3 packages must use 3 DIFFERENT phrases and lean on different themes.
 4. Never call Kapruka or the product cheap, low-price, budget or a bargain, in English or Sinhala (no "අඩු මිලට"). If a real LKR price is known, state it plainly (e.g. "Rs. 4,950").
-5. caption_body: 1-2 short warm lines after line 1, naming the actual product, ending with a clear CTA to order on Kapruka. Brand voice: warm, short, Sri Lankan-first, one or two emojis max.
+5. caption_body: 1-2 short warm lines (a product link is inserted automatically between line 1 and this body, so never include a URL), naming the actual product, ending with a clear CTA to order on Kapruka. Brand voice: warm, short, Sri Lankan-first, one or two emojis max.
 6. hashtags: 3 to 5, ONLY from the Instagram list above: one large tag (10K+ posts, or the biggest available) and the rest specific (500–5K) that match the product.
 7. facebook_line: optional one-liner that echoes a Facebook suggestion naturally, or "".
 
