@@ -33,7 +33,6 @@ const COOKIE_SECONDS = 3600; // grants are re-checked against the portal at leas
 
 // url prefix -> grant key (same as functions/_lib/gate.js) and the app's local port
 const TOOLS = {
-  ashadi:   { key: 'ashadi',       port: 5081 },
   sithiji:  { key: 'sithiji',      port: 5071 },
   facebook: { key: 'facebook-ads', port: 5082 },
   posting:  { key: 'posting',      port: 8099, headers: env.POSTING_KEY ? { 'x-social-token': env.POSTING_KEY } : {} },

@@ -8,7 +8,6 @@ export const GATE_ORIGIN = 'https://pricelens.lanka.info';
 
 // tool key (user_tool_access.tool_key) -> public path prefix on pricelens
 export const GATE_TOOLS = {
-  ashadi: '/ashadi/',
   sithiji: '/sithiji/',
   'facebook-ads': '/facebook/',
   posting: '/posting/',

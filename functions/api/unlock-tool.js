@@ -49,7 +49,6 @@ const TOOLS = {
   'homepage-slots': [{ label: 'Homepage Slot Manager', url: 'homepage-booking-portal.html' }],
   // pricelens.lanka.info tools behind the VPS gate (portal-gate/): opening the link
   // while signed in to the portal passes straight through, no second login.
-  ashadi: [{ label: 'Ashadi', url: 'https://pricelens.lanka.info/ashadi/' }],
   sithiji: [{ label: 'Sithiji', url: 'https://pricelens.lanka.info/sithiji/' }],
   'facebook-ads': [{ label: 'Facebook Ads Tool', url: 'https://pricelens.lanka.info/facebook/' }],
   posting: [{ label: 'Social Poster', url: 'https://pricelens.lanka.info/posting/' }],
