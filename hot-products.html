@@ -383,7 +383,7 @@
     <div class="stat">
       <div class="stat-label">To review</div>
       <div class="stat-value" id="stReview">0</div>
-      <div class="stat-sub">scored 70+, waiting for you</div>
+      <div class="stat-sub">scored 70+ or approved ideas</div>
     </div>
     <div class="stat">
       <div class="stat-label">Hot</div>
@@ -429,7 +429,7 @@
     <button class="tab" data-tab="new" onclick="setTab('new')">Unscored</button>
     <button class="tab" data-tab="review" onclick="setTab('review')">To review <span class="tab-n" id="tnReview">0</span></button>
     <button class="tab" data-tab="hot" onclick="setTab('hot')">🔥 Hot <span class="tab-n" id="tnHot">0</span></button>
-    <button class="tab" data-tab="ideas" onclick="setTab('ideas')">💡 Ideas</button>
+    <button class="tab" data-tab="ideas" onclick="setTab('ideas')">💡 Ideas <span class="tab-n" id="tnIdeas">0</span></button>
     <button class="tab" data-tab="not_hot" onclick="setTab('not_hot')">Not hot <span class="tab-n" id="tnNot">0</span></button>
   </div>
 
@@ -444,8 +444,6 @@
   let TAB = 'review';
   let IDEAS = [];                // AI ideas (not stored in the database)
   const busy = new Set();        // ids being scored right now
-  const scoutAttempts = new Set();
-  let scoutScoring = false;
   const comparing = new Set();   // ids whose suggested<->kapruka match check is running
 
   const $ = (id) => document.getElementById(id);
@@ -465,8 +463,9 @@
   }
 
   const statusOf = (p) => p.hot_status || 'new';
-  const pendingScout = (p) => statusOf(p) === 'new' &&
-    /^(Codex scout:|Daraz scan reported \d+ sold and a )/.test(p.eval_summary || '');
+  // A scout finding nobody has approved or rejected yet. It lives in Ideas.
+  const pendingScout = (p) => statusOf(p) === 'new' && /^Codex scout:/.test(p.eval_summary || '');
+  const tabOf = (p) => pendingScout(p) ? 'ideas' : statusOf(p);
   const scanTag = (p) => p.source === 'daraz_scan' ? '<span class="tag edit" title="Found by the scheduled Daraz scan">🔍 Daraz scan</span>' : '';
   const nameOf = (p) => p.suggested_title || productNameFromLink(p.product_link);
   const byScore = (a, b) => (b.eval_score ?? -1) - (a.eval_score ?? -1);
@@ -491,8 +490,8 @@
 
   // ── Stats / tabs ─────────────────────────────────────────────────────────
   function counts() {
-    const c = { new: 0, review: 0, hot: 0, not_hot: 0 };
-    ALL.forEach(p => { c[statusOf(p)] = (c[statusOf(p)] || 0) + 1; });
+    const c = { new: 0, review: 0, hot: 0, not_hot: 0, ideas: 0 };
+    ALL.forEach(p => { c[tabOf(p)] = (c[tabOf(p)] || 0) + 1; });
     return c;
   }
 
@@ -507,6 +506,7 @@
     $('tnReview').textContent = c.review;
     $('tnHot').textContent = c.hot;
     $('tnNot').textContent = c.not_hot;
+    $('tnIdeas').textContent = c.ideas;
 
     const banner = $('unscoredBanner');
     banner.style.display = c.new > 0 ? 'flex' : 'none';
@@ -610,6 +610,25 @@
       </tr>`;
   }
 
+  // A product the scout found: approve it into To review, or reject it.
+  function scoutCard(p) {
+    const b = busy.has(p.id);
+    return `
+      <div class="pcard" data-id="${p.id}">
+        ${imgHtml(p)}
+        <div>
+          <a class="pname" href="${esc(p.product_link)}" target="_blank" rel="noopener">${esc(nameOf(p))} ↗</a>
+          <span class="tag edit" title="Found by the Codex scout">🔍 Scout</span>
+          <div class="pmeta">${metaLine(p)}</div>
+          <div class="psummary">${esc((p.eval_summary || '').replace(/^Codex scout:\s*/, ''))}</div>
+        </div>
+        <div class="pside">
+          <button class="btn primary" ${b ? 'disabled' : ''} onclick="approveScout(${p.id})">${b ? 'Scoring…' : '✓ Approve'}</button>
+          <button class="btn" ${b ? 'disabled' : ''} onclick="decide(${p.id}, 'not_hot')">Reject</button>
+        </div>
+      </div>`;
+  }
+
   function ideaCard(i, idx) {
     const q = encodeURIComponent(i.search_query);
     return `
@@ -639,7 +658,7 @@
 
   function renderBoard() {
     const board = $('board');
-    const rows = ALL.filter(p => statusOf(p) === TAB);
+    const rows = ALL.filter(p => tabOf(p) === TAB);
 
     if (TAB === 'new') {
       board.innerHTML = rows.length ? rows.slice().reverse().map(p => `
@@ -679,6 +698,9 @@
         </div>` : emptyCard('Nothing here.');
     } else {
       board.innerHTML = `
+        ${rows.length ? `
+          <div class="note-small"><b>Scout findings.</b> Approve sends a product to <b>To review</b> with its score; Reject sends it to Not hot.</div>
+          ${rows.slice().reverse().map(scoutCard).join('')}` : ''}
         <div class="ideas-bar">
           <input type="text" id="ideaFocus" placeholder="Optional focus, e.g. Christmas gifts, power cuts, kids, kitchen">
           <button class="add-btn" id="ideasBtn" onclick="loadIdeas()">Get ideas</button>
@@ -695,7 +717,7 @@
   async function scoreRow(row) {
     busy.add(row.id);
     try {
-      const patch = await evaluateAndSaveHotProduct(row, { publishHot: pendingScout(row) });
+      const patch = await evaluateAndSaveHotProduct(row);
       Object.assign(row, patch);
       return true;
     } finally { busy.delete(row.id); }
@@ -746,7 +768,7 @@
 
   // Score everything still unscored: 3 at a time, with progress.
   async function scoreAllUnscored() {
-    const queue = ALL.filter(p => statusOf(p) === 'new' && !busy.has(p.id));
+    const queue = ALL.filter(p => tabOf(p) === 'new' && !busy.has(p.id));
     if (!queue.length) return;
     if (queue.length > 20 && !confirm(`Score ${queue.length} products? This uses the AI once per product.`)) return;
     $('scoreAllBtn').disabled = true;
@@ -757,7 +779,7 @@
     const worker = async () => {
       while (queue.length) {
         const row = queue.shift();
-        if (statusOf(row) !== 'new' || busy.has(row.id)) { done++; tick(); continue; }
+        if (tabOf(row) !== 'new' || busy.has(row.id)) { done++; tick(); continue; }
         try { await scoreRow(row); done++; }
         catch (e) { failed++; firstErr = firstErr || (e.message || String(e)); }
         tick(); renderStats();
@@ -783,6 +805,38 @@
       showSaveStatus(status === 'hot' ? '🔥 Approved' : status === 'review' ? '✓ Moved to review' : '✓ Rejected');
     } catch (err) {
       alert('Could not save: ' + (err.message || err));
+    }
+  }
+
+  // Approve a scout finding: score it so To review has its full card, then
+  // file it under To review whatever it scored. The approval is the decision.
+  async function approveScout(id) {
+    const row = ALL.find(p => p.id === id);
+    if (!row || busy.has(id)) return;
+    busy.add(id); renderBoard();
+    let unscored = false;
+    try {
+      if (row.evaluated_at) {
+        const patch = { hot_status: 'review' };
+        await updateHotProduct(id, patch);
+        Object.assign(row, patch);
+      } else {
+        try {
+          Object.assign(row, await evaluateAndSaveHotProduct(row, { status: 'review' }));
+        } catch (err) {
+          console.warn('Scoring failed on approve:', err);
+          const patch = { hot_status: 'review' };
+          await updateHotProduct(id, patch);
+          Object.assign(row, patch);
+          unscored = true;
+        }
+      }
+      showSaveStatus(unscored ? '✓ Approved, not scored yet' : '✓ Approved: To review');
+    } catch (err) {
+      alert('Could not approve: ' + (err.message || err));
+    } finally {
+      busy.delete(id);
+      renderStats(); renderBoard();
     }
   }
 
@@ -928,34 +982,19 @@
     renderStats(); renderBoard();
   }
 
-  async function scoreNewScoutFindings() {
-    if (document.hidden || scoutScoring || busy.size || $('scoreAllBtn').disabled) return;
-    scoutScoring = true;
+  // Pick up findings a scout run added while this page was open.
+  async function refreshScoutFindings() {
+    if (document.hidden || busy.size) return;
     try {
-      const fresh = await getAllHotProducts();
-      for (const candidate of fresh.filter(pendingScout)) {
-        if (document.hidden || $('scoreAllBtn').disabled) break;
-        if (scoutAttempts.has(candidate.id) || busy.has(candidate.id)) continue;
-        const existing = ALL.find(p => p.id === candidate.id);
-        if (existing && !pendingScout(existing)) continue;
-        const row = existing || candidate;
-        if (!existing) ALL.push(row);
-        scoutAttempts.add(row.id);
-        try {
-          await scoreRow(row);
-          renderStats(); renderBoard();
-          showSaveStatus(row.hot_status === 'hot' ? 'Scout finding published to Hot' : 'Scout finding scored: To review');
-        } catch (err) {
-          renderStats(); renderBoard();
-          $('unscoredProgress').textContent = ' Scout scoring failed: ' + (err.message || err);
-          break;
-        }
-        await new Promise(resolve => setTimeout(resolve, 5000));
-      }
+      const fresh = (await getAllHotProducts()).filter(p => pendingScout(p) && !ALL.some(x => x.id === p.id));
+      if (!fresh.length) return;
+      ALL.push(...fresh);
+      renderStats();
+      const typing = $('board').contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
+      if (TAB === 'ideas' && !typing) renderBoard();
+      showSaveStatus(`${fresh.length} new scout finding${fresh.length > 1 ? 's' : ''} in Ideas`);
     } catch (err) {
       console.warn('Could not refresh scout findings', err);
-    } finally {
-      scoutScoring = false;
     }
   }
 
@@ -970,10 +1009,10 @@
         $('configWarn').innerHTML = '⚙️ <b>One-time setup.</b> Run <code>sql/hot_products_evaluator.sql</code> in the Supabase SQL Editor, then refresh this page.';
         return;
       }
-      TAB = counts().review > 0 ? 'review' : 'hot';
+      const c0 = counts();
+      TAB = c0.review > 0 ? 'review' : c0.ideas > 0 ? 'ideas' : 'hot';
       renderStats(); renderBoard();
-      void scoreNewScoutFindings();
-      setInterval(scoreNewScoutFindings, 30000);
+      setInterval(refreshScoutFindings, 30000);
     } catch (err) {
       $('configWarn').style.display = 'block';
       $('configWarn').innerHTML = '⚠️ Could not reach Supabase: ' + esc(err.message || err);

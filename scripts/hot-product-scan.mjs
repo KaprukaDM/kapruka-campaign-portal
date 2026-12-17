@@ -282,7 +282,7 @@ async function importScoutFindings() {
     await saveRow(row);
     added++;
     seen.add(key);
-    console.log(`Added to Unscored: ${row.suggested_title}`);
+    console.log(`Added to Ideas: ${row.suggested_title}`);
   }
   console.log(`Scout import: ${added} added, ${rows.length - added} already on the board or duplicated.`);
 }

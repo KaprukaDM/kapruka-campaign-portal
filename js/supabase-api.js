@@ -2713,7 +2713,8 @@ async function evaluateHotProductLink(url) {
 }
 
 // Score one stored row and save the result. Returns the patch that was saved.
-async function evaluateAndSaveHotProduct(row, { publishHot = false } = {}) {
+// Pass `status` to file the row there whatever it scores (an approved scout idea).
+async function evaluateAndSaveHotProduct(row, { status = null } = {}) {
   const r = await evaluateHotProductLink(row.product_link);
   const patch = {
     suggested_title: r.product_name,
@@ -2727,9 +2728,7 @@ async function evaluateAndSaveHotProduct(row, { publishHot = false } = {}) {
     sourcing_hint: r.sourcing_hint,
     suggested_price: r.est_price_lkr ?? row.suggested_price ?? null,
     evaluated_at: new Date().toISOString(),
-    // Scout findings were already vetted by the scout: a high score publishes
-    // them, a low one still goes to a person instead of straight to Not hot.
-    hot_status: publishHot ? (r.score >= HOT_REVIEW_THRESHOLD ? 'hot' : 'review') : hotStatusForScore(r.score),
+    hot_status: status || hotStatusForScore(r.score),
   };
   await updateHotProduct(row.id, patch);
   return patch;
