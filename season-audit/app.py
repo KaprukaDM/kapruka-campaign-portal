@@ -152,6 +152,7 @@ Seasonal words from the team: {words.strip() or '(none given - derive 8-10 of th
 - `python ../../tools/gsc_keywords.py "{season.lower()}" --days 90`  -> top Search Console queries for the season this year (90-day avg position, last-7-days position, trend) AND the same window last year.
 - `python ../../tools/ads_keywords.py SEED [SEED ...]` -> Google Ads Keyword Planner monthly searches (seeds: the season + the team's seasonal words).
 - `python ../../tools/rank_check.py KEYWORD [KEYWORD ...] [--engine google|bing] [--country lk us uk au ca ae in] [--domain kapruka] [--url-contains find_online/xyz]` -> live rank of kapruka.com. Default Google, Sri Lanka. `--engine bing` = Bing. `--country` = Google in other countries (1 SerpAPI credit per keyword per country). `--url-contains` = rank of one specific page (an SEO profile). `--domain kapruka` matches any Kapruka domain/host.
+- `python ../../tools/product_count.py SEASON_URL [--min 8]` -> product count per category / sub-category / SEO profile page, with the thin pages (fewer than 8) listed fewest first.
 - `python ../../tools/internal_links.py SEASON_URL [--profiles URL ...]` -> internal-link map of the season page, its sub-category pages and SEO profile pages: who links to whom, inbound counts, orphans, anchor texts, country-storefront copies.
 - `python ../../tools/ga4_oos.py "{season.lower()}" --days 30`  -> seasonal products with out-of-stock page views in GA4.
 - `python ../../tools/pagespeed.py URL`  -> mobile PageSpeed (score, LCP, CLS). If Google's PageSpeed API has no key/quota the tool automatically falls back to a local mobile-Chrome lab test (Slow 4G, 4x CPU) and returns LCP/CLS/FCP/TBT with a `source` field - report those numbers and state which source was used (the local test has no 0-100 score). Only say "could not check" if it returns {{"ok": false}}.
@@ -222,8 +223,8 @@ Run from this folder:
 `python ../../tools/christmas_sales_report.py ../../reports/christmas-sales-{sales_start}_{sales_end}` (filters to Christmas products, groups them into themes, builds the trend).
 Read the generated `christmas_report.json` and report: total Christmas units and product count; the theme split (Cakes, Chocolates, Hampers, Home & decor, Toys, Cards, etc.);
 the trend by period (early season, ramp-up, 15-21 Dec, 22-25 Dec, after Christmas) and the share of units sold 22-25 Dec; the top 10 products with their themes.
-Then check which of last Christmas's top sellers are still live: `python ../../tools/ninja_live_check.py ../../reports/christmas-sales-{sales_start}_{sales_end}` (pulls the last 30 days of sales for the top 50 and writes live_check.json).
-Report each top seller's status: "selling" (sold recently with stock), "sold out" (sold recently, stock 0 on the last sale), or "no recent sales" (may be delisted or off-season: say that it needs a check of the product page on kapruka.com). Say that the stock signal comes from Ninja's sales report and is not a live page check.
+Then check which of last Christmas's top sellers are still live: `python ../../tools/ninja_live_check.py ../../reports/christmas-sales-{sales_start}_{sales_end}` (pulls the last 30 days of sales for the top 100 and writes live_check.json with a "flagged" list of up to 50 products that sold well last Christmas but are sold out or not selling now).
+Flag the products in live_check.json "flagged" (aim for 30-50; if fewer, say why). In report.json sales_trend.top_products, list every flagged product with its status: "sold out" (sold recently, stock 0 on the last sale) or "no recent sales" (not available right now). Do not list selling products there. Say in the note how many were flagged out of the pool, and that the stock signal comes from Ninja's sales report and is not a live page check; "no recent sales" may be delisted or off-season and needs a check of the product page on kapruka.com.
 Then, as its own check (check id: not_seen_year), find last Christmas's products NOT seen this year: `python ../../tools/ninja_live_check.py ../../reports/christmas-sales-{sales_start}_{sales_end} --since {_ly + 1}-01-01` (pulls every day of this year so far for all last-Christmas products; a few minutes, use a long timeout) writes not_seen_since.json. Report how many products sold last Christmas and how many have had no sales this year, the top 15 of those by last-Christmas units (name, theme, units), and that each needs a product-page check on kapruka.com before it is treated as delisted.
 Say plainly that the figures are units only (Ninja gives no selling price), that names are truncated, and how many units were excluded as non-Christmas. Then turn the trend into
 checklist actions: which themes to push earlier (before 15 Dec), which to stock deeper, and which top products to feature on the season page. Report as `sales_trend` in report.json.
@@ -256,6 +257,13 @@ category list) open each one on mobile and desktop and read the first 12 product
 items first, not out-of-stock or unrelated items at the top; sensible grouping (e.g. one product type not split across the page); price order only if the category is about price;
 no duplicates in the first screen; the right number of products above the fold. Give the current first 5 products, the problem, and the proposed order (or sort option, e.g.
 "Best sellers" / "New" default) with a reason. Report as `product_order` in report.json. Use screenshot.py for each page you judge (shot field).
+
+m. Thin pages: categories, sub-categories and SEO profiles with fewer than 8 products (check id: product_count): run `python ../../tools/product_count.py {season_url} --min 8`
+(it finds the season's sub-category pages and find_online profiles the same way internal_links.py does, then counts the distinct product links on each; it waits and retries when
+the site answers 429, takes a few minutes). Report as `product_counts` in report.json: how many pages were checked, how many are under 8, and every thin page (url, kind, product count,
+fewest first) with a fix: "add products", "merge into <page>" or "do not link until it has 8+ products". List pages with status "empty" separately and say they need a browser check
+(the grid may be built by JavaScript); list pages with status "error" with the reason. Say the count is of the first page load only. If the tool cannot read the pages at all (429 or a block),
+mark the check not_checked with that exact reason; never estimate counts.
 
 ## Screenshots - IMPORTANT
 The report becomes a PDF with its screenshots, so evidence must be visual. Take screenshots with screenshot.py into
@@ -306,6 +314,7 @@ are done (or as many as you could do), and say DONE.
   "profile_rankings": [ {{"slug":"find_online/christmas_cake", "keyword":"", "google_rank":"#4 or -", "bing_rank":"#6 or -", "ranking_url":"URL that actually ranks", "note":"max 12 words"}} ],
   "internal_links": {{"summary":"max 25 words with numbers", "orphans":["url"], "missing":[ {{"from":"url", "to":"url", "anchor":"suggested anchor text"}} ],
                     "generic_anchors":0, "lowest_inbound":[ {{"page":"url", "inbound":0}} ]}},
+  "product_counts": {{"min":8, "pages_checked":0, "thin_count":0, "empty_count":0, "error_count":0, "thin":[ {{"page":"url", "kind":"category|profile", "products":0, "fix":"max 15 words"}} ], "empty":["url"], "note":"max 20 words"}},
   "product_order": [ {{"page":"url", "first_products":["first 5 product names"], "problem":"max 15 words", "fix":"max 15 words - proposed order or sort option", "shot":"screenshots/xxx.png or null"}} ],
   "sales_trend": {{"total_units":0, "products":0, "excluded_units":0, "themes":[{{"theme":"", "units":0, "share_pct":0.0}}],
                   "trend":[{{"period":"", "units":0}}], "top_products":[{{"name":"", "theme":"", "units":0, "status":"selling|sold out|no recent sales"}}], "live_summary":{{"selling":0, "sold out":0, "no recent sales":0}}, "actions":["max 20 words each, 2-4 items"], "note":"units only, names truncated"}},
@@ -522,6 +531,7 @@ CHECKS = [
     ("seo_profiles", "Missing SEO profile pages (find_online/...)"),
     ("seo_profile_rank", "SEO profile pages: Google + Bing rank of each page"),
     ("internal_links", "Internal linking: season page, category pages, SEO profiles"),
+    ("product_count", "Thin pages: categories, sub-categories and SEO profiles with fewer than 8 products"),
     ("search_live", "Live search test of top season keywords"),
     ("search_suggest", "Search suggestions appear and are relevant"),
     ("oos_ga4", "GA4 out-of-stock events for season products"),
@@ -535,7 +545,7 @@ CHECKS = [
 # How the UI groups the checks (order matters - it is the order they are shown in).
 CHECK_GROUPS = [
     ("Keywords & content", ["music", "kw_gsc", "kw_ads", "kw_bing", "kw_countries", "copy_hashtags", "content_ideas", "sales_trend", "not_seen_year"]),
-    ("Season page", ["app_logo", "page_seo", "fold", "subcat_top", "subcat_order", "cat_order", "seo_profiles", "seo_profile_rank", "internal_links"]),
+    ("Season page", ["app_logo", "page_seo", "fold", "subcat_top", "subcat_order", "cat_order", "seo_profiles", "seo_profile_rank", "internal_links", "product_count"]),
     ("Search", ["search_live", "search_suggest"]),
     ("Stock & similar items", ["oos_ga4", "oos_similar", "similar_instock"]),
     ("Experience & quality", ["tabs", "hygiene30", "pagespeed"]),

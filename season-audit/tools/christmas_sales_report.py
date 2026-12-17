@@ -103,7 +103,7 @@ report = {
     "daily_christmas_units": [{"date": d, "units": day_xmas.get(d, 0.0), "all_units": day_all[d]} for d in sorted(day_all)],
     "top_products": [{"rank": i + 1, "code": p["code"], "name": p["name"], "theme": p["theme"], "units": p["units"],
                       "days_sold": len(p["days_sold"]), "first_sold": p["first"], "last_sold": p["last"]}
-                     for i, p in enumerate(top[:50])],
+                     for i, p in enumerate(top[:100])],
     "note": "Names are truncated by Ninja (..). Christmas = name/code matches a festive term; check the list before acting.",
 }
 (folder / "christmas_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf8")

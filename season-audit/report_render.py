@@ -135,6 +135,15 @@ def to_markdown(r: dict, run_dir: Path) -> str:
     if r.get("product_order"):
         o += ["## Product order on sub-category pages\n", table(["Page", "First products", "Problem", "Fix"],
               [[p.get("page"), cut(", ".join(p.get("first_products", [])), 120), cut(p.get("problem", ""), 90), cut(p.get("fix", ""), 90)] for p in r["product_order"]])]
+    pc = r.get("product_counts")
+    if isinstance(pc, dict) and pc:
+        o += [f"## Thin pages (under {pc.get('min', 8)} products)\n",
+              f"{pc.get('pages_checked', 0)} pages checked: {pc.get('thin_count', len(pc.get('thin', [])))} under {pc.get('min', 8)} products, "
+              f"{pc.get('empty_count', len(pc.get('empty', [])))} need a browser check, {pc.get('error_count', 0)} could not be read. {cut(pc.get('note', ''), 120)}\n"]
+        if pc.get("thin"):
+            o += [table(["Page", "Type", "Products", "Fix"], [[p.get("page"), p.get("kind", ""), p.get("products", ""), cut(p.get("fix", ""), 90)] for p in pc["thin"]])]
+        if pc.get("empty"):
+            o += ["Need a browser check (no product links in the served HTML): " + ", ".join(pc["empty"][:15]) + "\n"]
     if r.get("content_ideas"):
         o += ["## Top content ideas (from the data)\n", table(["#", "Format", "Hook", "Target", "Evidence", "Link to"],
               [[c.get("rank", ""), c.get("format", ""), cut(c.get("hook", ""), 70), cut(c.get("target", ""), 50), cut(c.get("evidence", ""), 80), cut(c.get("link_to", ""), 60)]
@@ -325,6 +334,15 @@ def to_html(r: dict, run_dir: Path, season: str, url: str, started: str, logo_ur
     if r.get("product_order"):
         out.append("<h2>Product order on sub-category pages</h2>" + _tbl(["Page", "First products", "Problem", "Fix"],
                    [[p.get("page"), cut(", ".join(p.get("first_products", [])), 120), cut(p.get("problem", ""), 90), cut(p.get("fix", ""), 90)] for p in r["product_order"]]))
+    pc = r.get("product_counts")
+    if isinstance(pc, dict) and pc:
+        out.append(f"<h2>Thin pages (under {pc.get('min', 8)} products)</h2>" + f'<div class="why">{pc.get("pages_checked", 0)} pages checked: '
+                   f'{pc.get("thin_count", len(pc.get("thin", [])))} under {pc.get("min", 8)} products, {pc.get("empty_count", len(pc.get("empty", [])))} need a browser check, '
+                   f'{pc.get("error_count", 0)} could not be read. {esc(cut(pc.get("note", ""), 120))}</div>')
+        if pc.get("thin"):
+            out.append(_tbl(["Page", "Type", "Products", "Fix"], [[p.get("page"), p.get("kind", ""), p.get("products", ""), cut(p.get("fix", ""), 90)] for p in pc["thin"]], num_cols=(2,)))
+        if pc.get("empty"):
+            out.append('<div class="why">Need a browser check (no product links in the served HTML): ' + esc(", ".join(pc["empty"][:15])) + "</div>")
     if r.get("content_ideas"):
         out.append("<h2>Top content ideas (from the data)</h2>" + _tbl(["#", "Format", "Hook", "Target", "Evidence", "Link to"],
                    [[c.get("rank", ""), c.get("format", ""), cut(c.get("hook", ""), 70), cut(c.get("target", ""), 50), cut(c.get("evidence", ""), 80), cut(c.get("link_to", ""), 60)]

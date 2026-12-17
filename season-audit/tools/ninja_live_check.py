@@ -30,7 +30,8 @@ XMAS = re.compile(r"\b(x-?mas|christmas|santa|reindeer|nativity|advent|snowman|n
 ap = argparse.ArgumentParser()
 ap.add_argument("folder")
 ap.add_argument("--days", type=int, default=30)
-ap.add_argument("--top", type=int, default=50)
+ap.add_argument("--top", type=int, default=100, help="candidate pool: last Christmas's top sellers to test")
+ap.add_argument("--flag", type=int, default=50, help="how many not-selling products to flag (sold well last Christmas, sold out or no recent sales)")
 ap.add_argument("--since", default="", help="YYYY-MM-DD: check every last-Christmas product for sales since this date")
 a = ap.parse_args()
 folder = Path(a.folder)
@@ -88,6 +89,10 @@ else:
                     "sold_recently": s["sold"] if s else 0.0, "days_sold_recently": len(s["days"]) if s else 0,
                     "last_sold": s["last"] if s else None, "stock_last": s["stock"] if s else None, "status": status})
     summary = {st: sum(1 for x in out if x["status"] == st) for st in ("selling", "sold out", "no recent sales")}
+    # flagged = sold well last Christmas but sold out or not selling now (ranked by last-Christmas units)
+    flagged = [x for x in out if x["status"] != "selling"][: a.flag]
     (folder / "live_check.json").write_text(json.dumps({"window": [str(start), str(yesterday)], "summary": summary,
-                                                        "products": out}, ensure_ascii=False, indent=1), encoding="utf8")
-    print(json.dumps(summary), "->", folder / "live_check.json")
+                                                        "pool": len(out), "flagged_count": len(flagged),
+                                                        "flagged": flagged, "products": out},
+                                                       ensure_ascii=False, indent=1), encoding="utf8")
+    print(json.dumps(summary), f"| flagged {len(flagged)} of {len(out)}", "->", folder / "live_check.json")

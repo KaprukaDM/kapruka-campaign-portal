@@ -7254,7 +7254,7 @@
       const m = String(text || '').match(/\b(ef_[a-z0-9_]+)\b/i) || String(text || '').match(/product\s*id\s*[:\-]?\s*([a-z0-9_]+)/i);
       if (!m) return '';
       const code = m[1].toLowerCase();
-      return `https://www.kapruka.com/buyonline/-/kid/${code}?utm_source=social&utm_medium=${code}&utm_campaign=search_ranked`;
+      return `https://www.kapruka.com/buyonline/-/kid/${code}?utm_medium=${code}`;
     }
 
     async function pcalGenerateSocialSeo() {
