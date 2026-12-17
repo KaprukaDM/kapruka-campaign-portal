@@ -247,9 +247,9 @@ async function importScoutFindings() {
   // Accepts a bare array of findings, or { findings: [...], partners: [...] }.
   const findings = Array.isArray(parsed) ? parsed : (parsed.findings || []);
   const partners = Array.isArray(parsed) ? [] : (parsed.partners || []);
-  if (!Array.isArray(findings) || !Array.isArray(partners) || findings.length > 20 || partners.length > 20
+  if (!Array.isArray(findings) || !Array.isArray(partners) || findings.length > 30 || partners.length > 30
       || findings.length + partners.length < 1) {
-    throw new Error('Expected a JSON array of 1 to 20 findings, or an object with findings and partners arrays.');
+    throw new Error('Expected a JSON array of 1 to 30 findings, or an object with findings and partners arrays.');
   }
   const keyFor = (link) => {
     const u = new URL(link);
