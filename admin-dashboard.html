@@ -1458,15 +1458,15 @@
     <!-- Admin Content -->
     <div id="adminContent" class="admin-content">
       <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('requests')">📋 Campaign Requests</button>
-        <button class="tab-btn" onclick="switchTab('content')">📅 Content Calendar Approval</button>
-        <button class="tab-btn" onclick="switchTab('studio')">🎬 Studio Calendar</button>
-        <button class="tab-btn" onclick="switchTab('promos')">✨ Promo Suggestions</button>
-        <button class="tab-btn" onclick="switchTab('hotproducts')">🔥 Hot Products</button>
-        <button class="tab-btn" onclick="switchTab('departments')">🏢 Department Config</button>
-        <button class="tab-btn" onclick="switchTab('postingcal')">🗓️ Posting Calendar</button>
-        <button class="tab-btn" onclick="switchTab('seo')">🔍 SEO Performance</button>
-        <button class="tab-btn" onclick="switchTab('creativestrategy')">🎯 Post Creative Strategy</button>
+        <button class="tab-btn active" data-tab="requests" onclick="switchTab('requests')">📋 Campaign Requests</button>
+        <button class="tab-btn" data-tab="content" onclick="switchTab('content')">📅 Content Calendar Approval</button>
+        <button class="tab-btn" data-tab="studio" onclick="switchTab('studio')">🎬 Studio Calendar</button>
+        <button class="tab-btn" data-tab="promos" onclick="switchTab('promos')">✨ Promo Suggestions</button>
+        <button class="tab-btn" data-tab="hotproducts" onclick="switchTab('hotproducts')">🔥 Hot Products</button>
+        <button class="tab-btn" data-tab="departments" onclick="switchTab('departments')">🏢 Department Config</button>
+        <button class="tab-btn" data-tab="postingcal" onclick="switchTab('postingcal')">🗓️ Posting Calendar</button>
+        <button class="tab-btn" data-tab="seo" onclick="switchTab('seo')">🔍 SEO Performance</button>
+        <button class="tab-btn" data-tab="creativestrategy" onclick="switchTab('creativestrategy')">🎯 Post Creative Strategy</button>
         <button class="tab-btn" id="usersTabBtn" style="display:none;" onclick="switchTab('users')">👤 User Management</button>
         <button class="tab-btn" style="margin-left:auto;background:#d32f2f;" onclick="logout()">Logout</button>
       </div>
@@ -2548,8 +2548,10 @@
               <select id="newUserDashboardView">
                 <option value="none">None — can't open this dashboard</option>
                 <option value="studio_only">Studio Calendar only</option>
+                <option value="custom">Custom — pick tabs below</option>
                 <option value="full">Full dashboard access</option>
               </select>
+              <div id="newUserTabsList" style="display:none;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px;margin-top:10px;"></div>
             </div>
             <div class="form-group">
               <label>Portal Tools to Grant</label>
@@ -2606,6 +2608,7 @@
     // ═══════════════════════════════════════════════════════════
     let isLoggedIn = false;
     let isSuperAdmin = false;
+    let allowedDashTabs = null; // null = every tab; else array of tab keys (custom view)
     let allHotProducts = [];
     let currentStudioMonth = 1;
     let currentStudioYear = 2026;
@@ -2839,6 +2842,7 @@
 
       isLoggedIn = true;
       isSuperAdmin = (me.dashboardView === 'studio_only');
+      if (me.dashboardView === 'custom') allowedDashTabs = me.dashboardTabs || [];
 
       document.getElementById('loginScreen').style.display = 'none';
       document.getElementById('adminContent').style.display = 'block';
@@ -2852,7 +2856,16 @@
         if (btn) btn.style.display = '';
       }
 
-      if (isSuperAdmin) {
+      if (allowedDashTabs) {
+        if (!allowedDashTabs.length) {
+          document.body.innerHTML = '<div style="color:#fff;text-align:center;padding:80px 20px;font-family:sans-serif;"><h2>No dashboard access</h2><p>No tabs have been enabled for your account. Contact an admin.</p><p><a href="index.html" style="color:#b892ff;">&larr; Back to the portal</a></p></div>';
+          return;
+        }
+        setupCustomTabsView();
+        const h = window.location.hash.substring(1);
+        switchTab(allowedDashTabs.includes(h) ? h : allowedDashTabs[0]);
+        loadAllData();
+      } else if (isSuperAdmin) {
         setupStudioOnlyView();
         switchTab('studio');
         loadStudioCalendar();
@@ -2874,6 +2887,16 @@
     async function logout() {
       try { await fetch('/api/logout', { method: 'POST' }); } catch (e) {}
       window.location.href = '/login.html';
+    }
+
+    function setupCustomTabsView() {
+      document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
+        if (!allowedDashTabs.includes(btn.dataset.tab)) btn.style.display = 'none';
+      });
+      document.querySelectorAll('.tab-content').forEach(tab => {
+        const key = tab.id.replace('tab-', '');
+        if (key !== 'users' && !allowedDashTabs.includes(key)) tab.style.display = 'none';
+      });
     }
 
     function setupStudioOnlyView() {
@@ -2901,6 +2924,9 @@
     function switchTab(tab) {
       if (isSuperAdmin && tab !== 'studio' && tab !== 'promos') {
         tab = 'studio';
+      }
+      if (allowedDashTabs && tab !== 'users' && !allowedDashTabs.includes(tab)) {
+        tab = allowedDashTabs[0] || tab;
       }
 
       if (window.location.hash !== '#' + tab) {
@@ -6731,6 +6757,65 @@
     // ═══════════════════════════════════════════════════════════
     let allToolDefs = []; // [{key, label}, ...] from the tools table
 
+    // Dashboard tabs that can be granted individually ('custom' view).
+    const DASH_TABS = [
+      { key: 'requests', label: 'Campaign Requests' },
+      { key: 'content', label: 'Content Calendar Approval' },
+      { key: 'studio', label: 'Studio Calendar' },
+      { key: 'promos', label: 'Promo Suggestions' },
+      { key: 'hotproducts', label: 'Hot Products' },
+      { key: 'departments', label: 'Department Config' },
+      { key: 'postingcal', label: 'Posting Calendar' },
+      { key: 'seo', label: 'SEO Performance' },
+      { key: 'creativestrategy', label: 'Post Creative Strategy' },
+    ];
+
+    function openTabsModal(userId, username, current) {
+      const rows = DASH_TABS.map((t) => `
+        <label style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #f0f0f0;font-weight:400;cursor:pointer;">
+          <input type="checkbox" style="width:18px;height:18px;" value="${t.key}" class="tabs-modal-checkbox" ${current.includes(t.key) ? 'checked' : ''}>
+          <span>${t.label}</span>
+        </label>`).join('');
+      showModal(`
+        <h3 style="margin-bottom:4px;">Dashboard tabs for "${escapeAttr(username)}"</h3>
+        <p style="color:#666;font-size:13px;margin-bottom:16px;">Tick the admin dashboard tabs this person can open.</p>
+        <div style="max-height:50vh;overflow-y:auto;">${rows}</div>
+        <div style="display:flex;gap:10px;margin-top:24px;">
+          <button class="btn" onclick="closeModal()" style="flex:1;">Cancel</button>
+          <button class="btn btn-primary" onclick="saveTabsModal(${userId})" style="flex:1;">Save</button>
+        </div>`);
+    }
+
+    async function saveTabsModal(userId) {
+      const dashboardTabs = Array.from(document.querySelectorAll('.tabs-modal-checkbox:checked')).map((el) => el.value);
+      try {
+        const res = await fetch('/api/admin-users?id=' + userId, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dashboardView: 'custom', dashboardTabs }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Update failed');
+        closeModal();
+        loadUsers();
+      } catch (error) {
+        alert('Error: ' + error.message);
+      }
+    }
+
+    function renderNewUserTabsCheckboxes() {
+      const box = document.getElementById('newUserTabsList');
+      if (!box) return;
+      box.innerHTML = DASH_TABS.map((t) => `
+        <label style="display:flex;align-items:center;gap:8px;font-weight:400;padding:4px;">
+          <input type="checkbox" class="new-user-tab-checkbox" value="${t.key}" style="width:16px;height:16px;flex-shrink:0;">
+          <span>${t.label}</span>
+        </label>`).join('');
+      const sel = document.getElementById('newUserDashboardView');
+      const sync = () => { box.style.display = sel.value === 'custom' ? 'grid' : 'none'; };
+      sel.onchange = sync; sync();
+    }
+
     function escapeAttr(s) {
       return String(s == null ? '' : s).replace(/"/g, '&quot;');
     }
@@ -6744,6 +6829,7 @@
         allToolDefs = data.tools;
 
         renderNewUserToolsCheckboxes();
+        if (!document.querySelector('.new-user-tab-checkbox')) renderNewUserTabsCheckboxes();
 
         if (!data.users.length) {
           tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;">No users yet</td></tr>';
@@ -6771,8 +6857,10 @@
               <select onchange="updateUserField(${u.id}, 'dashboardView', this.value)" style="font-size:13px;">
                 <option value="none" ${u.dashboardView === 'none' ? 'selected' : ''}>None</option>
                 <option value="studio_only" ${u.dashboardView === 'studio_only' ? 'selected' : ''}>Studio only</option>
+                <option value="custom" ${u.dashboardView === 'custom' ? 'selected' : ''}>Custom tabs</option>
                 <option value="full" ${u.dashboardView === 'full' ? 'selected' : ''}>Full</option>
               </select>
+              ${u.dashboardView === 'custom' ? `<div style="font-size:12px;color:#555;margin:6px 0;max-width:200px;">${(u.dashboardTabs || []).map((k) => escapeAttr((DASH_TABS.find((t) => t.key === k) || {}).label || k)).join(', ') || '<span style="color:#999;">No tabs</span>'}</div><button class="btn" style="font-size:12px;padding:6px 10px;" onclick="openTabsModal(${u.id}, '${escapeAttr(u.username)}', ${escapeAttr(JSON.stringify(u.dashboardTabs || []))})">Edit Tabs</button>` : ''}
             </td>
             <td style="max-width:220px;">
               <div style="font-size:12px;color:#555;margin-bottom:6px;">${toolsSummary}</div>
@@ -6862,6 +6950,7 @@
         password: document.getElementById('newUserPassword').value,
         role: document.getElementById('newUserRole').value,
         dashboardView: document.getElementById('newUserDashboardView').value,
+        dashboardTabs: Array.from(document.querySelectorAll('.new-user-tab-checkbox:checked')).map((el) => el.value),
         tools,
       };
 
@@ -6878,6 +6967,7 @@
         alert('User "' + payload.username + '" created.');
         document.getElementById('userForm').reset();
         renderNewUserToolsCheckboxes();
+        renderNewUserTabsCheckboxes();
         loadUsers();
       } catch (error) {
         hideLoading();

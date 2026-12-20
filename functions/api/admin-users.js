@@ -13,7 +13,9 @@
 // is unrelated — it gates admin-dashboard.html, a separate app with its own
 // access shape that predates this login system. See
 // sql/users_add_dashboard_view.sql for why these are kept apart.
-const DASHBOARD_VIEWS = ['none', 'studio_only', 'full'];
+const DASHBOARD_VIEWS = ['none', 'studio_only', 'custom', 'full'];
+const DASH_TAB_KEYS = ['requests', 'content', 'studio', 'promos', 'hotproducts', 'departments', 'postingcal', 'seo', 'creativestrategy'];
+const cleanTabs = (v) => (Array.isArray(v) ? [...new Set(v.filter((k) => DASH_TAB_KEYS.includes(k)))] : []);
 import { readSession, hashPassword } from '../_lib/auth.js';
 import { sbSelect, sbInsert, sbUpdate, sbDelete } from '../_lib/supabase-admin.js';
 
@@ -38,7 +40,7 @@ export const onRequestGet = async ({ request, env }) => {
   if (error) return error;
 
   const [users, grants, tools] = await Promise.all([
-    sbSelect(env, 'users', 'select=id,username,display_name,role,active,dashboard_view,last_login_at,created_at&order=username.asc'),
+    sbSelect(env, 'users', 'select=id,username,display_name,role,active,dashboard_view,dashboard_tabs,last_login_at,created_at&order=username.asc'),
     sbSelect(env, 'user_tool_access', 'select=user_id,tool_key'),
     sbSelect(env, 'tools', 'select=key,label&order=label.asc'),
   ]);
@@ -55,6 +57,7 @@ export const onRequestGet = async ({ request, env }) => {
     role: u.role,
     active: u.active,
     dashboardView: u.dashboard_view,
+    dashboardTabs: u.dashboard_tabs || [],
     lastLoginAt: u.last_login_at,
     createdAt: u.created_at,
     tools: grantsByUser[u.id] || [],
@@ -88,7 +91,7 @@ export const onRequestPost = async ({ request, env }) => {
 
   const password_hash = await hashPassword(password);
   const created = await sbInsert(env, 'users', [
-    { username, display_name: displayName, password_hash, role, dashboard_view: dashboardView, active: true },
+    { username, display_name: displayName, password_hash, role, dashboard_view: dashboardView, dashboard_tabs: cleanTabs(data?.dashboardTabs), active: true },
   ]);
 
   const tools = Array.isArray(data?.tools) ? data.tools.filter((t) => typeof t === 'string') : [];
@@ -118,6 +121,7 @@ export const onRequestPatch = async ({ request, env }) => {
   if (typeof data?.displayName === 'string' && data.displayName.trim()) patch.display_name = data.displayName.trim();
   if (['user', 'admin', 'superadmin'].includes(data?.role)) patch.role = data.role;
   if (DASHBOARD_VIEWS.includes(data?.dashboardView)) patch.dashboard_view = data.dashboardView;
+  if (Array.isArray(data?.dashboardTabs)) patch.dashboard_tabs = cleanTabs(data.dashboardTabs);
   if (typeof data?.active === 'boolean') patch.active = data.active;
   if (typeof data?.password === 'string' && data.password.length) {
     if (data.password.length < 8) return json({ error: 'Password must be 8+ characters' }, 400);

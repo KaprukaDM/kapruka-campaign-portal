@@ -23,20 +23,23 @@ export const onRequestGet = async ({ request, env }) => {
 
   let tools = [];
   let dashboardView = 'none';
+  let dashboardTabs = [];
   try {
     const [toolRows, userRows] = await Promise.all([
       isElevated
         ? sbSelect(env, 'tools', 'select=key')
         : sbSelect(env, 'user_tool_access', `user_id=eq.${session.uid}&select=tool_key`),
-      sbSelect(env, 'users', `id=eq.${session.uid}&select=dashboard_view&limit=1`),
+      sbSelect(env, 'users', `id=eq.${session.uid}&select=dashboard_view,dashboard_tabs&limit=1`),
     ]);
     tools = isElevated ? toolRows.map((r) => r.key) : toolRows.map((r) => r.tool_key);
     dashboardView = userRows[0]?.dashboard_view || 'none';
+    dashboardTabs = userRows[0]?.dashboard_tabs || [];
   } catch {
     // If Supabase is briefly unavailable, fail closed on both rather than
     // silently granting everything, but still report identity.
     tools = [];
     dashboardView = 'none';
+    dashboardTabs = [];
   }
 
   return json({
@@ -44,5 +47,6 @@ export const onRequestGet = async ({ request, env }) => {
     role: session.role,
     tools,
     dashboardView,
+    dashboardTabs,
   });
 };
