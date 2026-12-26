@@ -82,6 +82,16 @@ export function provenHashtags(history, now) {
     .slice(0, 60);
 }
 
+// Opening lines of the past posts that did best and worst, for the copywriter.
+export function pastOpeners(history, now) {
+  const lines = relativeResults(history, now)
+    .map(p => ({ line: String(p.message || '').split('\n')[0].slice(0, 120), result: p.result }))
+    .filter(p => p.line.length > 15)
+    .sort((a, b) => b.result - a.result);
+  const unique = [...new Map(lines.map(p => [p.line, p])).values()];
+  return { best: unique.slice(0, 15).map(p => p.line), worst: unique.slice(-8).map(p => p.line) };
+}
+
 // Returns a hashtag line, or '' if the model is unavailable (the posting
 // script then adds its own, as it does today).
 export async function writeHashtags(env, caption, proven) {

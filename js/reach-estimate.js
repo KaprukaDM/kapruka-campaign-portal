@@ -40,5 +40,22 @@
       count: values.length, usedSlot, bestHour };
   }
 
+  // Checklist score for a caption, updated as the user types. It measures good
+  // habits, not predicted views.
+  function scoreCaption(text) {
+    const body = String(text || '').trim();
+    const first = body.split('\n')[0] || '';
+    const checks = [
+      [25, first.length >= 15 && first.length <= 90, 'Open with one short line (15 to 90 characters)'],
+      [20, /\b(order|shop|send|buy|get|book|whatsapp|tap|click|comment|save|share)\b/i.test(body), 'Ask for an action: order, send, comment or save'],
+      [15, (body.match(/#[\p{L}\p{N}_]+/gu) || []).length >= 3, 'Add 3 or more hashtags (the pool adds them for you)'],
+      [15, /\p{Extended_Pictographic}/u.test(body), 'Add an emoji or two'],
+      [15, body.length >= 40 && body.length <= 500, 'Keep the caption between 40 and 500 characters'],
+      [10, !/product\s*id|make sure|logo|strictly|guideline|\bpx\b/i.test(body), 'Remove design notes and product IDs: they would be published'],
+    ];
+    return { score: checks.reduce((n, c) => n + (c[1] ? c[0] : 0), 0), fixes: checks.filter(c => !c[1]).map(c => c[2]) };
+  }
+
+  root.scoreCaption = scoreCaption;
   root.estimateReach = estimateReach;
 })(typeof window === 'undefined' ? globalThis : window);

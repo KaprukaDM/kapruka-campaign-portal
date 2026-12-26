@@ -7232,6 +7232,28 @@
       }
     }
 
+    function renderPcalCopyScore() {
+      const box = document.getElementById('pcalCopyScore');
+      const text = document.getElementById('pcalPrimaryText');
+      if (!box || !text) return;
+      const { score, fixes } = scoreCaption(text.value);
+      const colour = score >= 80 ? '#137333' : score >= 50 ? '#b45309' : '#c62828';
+      box.innerHTML = `<div style="font-weight:700;">Caption score: <span style="font-size:22px;color:${colour};">${score}/100</span></div>
+        ${fixes.map(f => `<div style="font-size:12px;color:#555;">• ${pcalEscapeHtml(f)}</div>`).join('')}`;
+    }
+
+    // Swap in a new headline but keep links, so an order link is never lost.
+    function pcalWithHeadline(oldText, headline) {
+      const links = String(oldText || '').match(/https?:\/\/\S+/g) || [];
+      const tags = String(oldText || '').match(/#[\p{L}\p{N}_]+/gu) || [];
+      return [headline, ...links].join('\n') + (tags.length ? '\n\n' + tags.join(' ') : '');
+    }
+
+    function pcalHeadlineBadge(h, i) {
+      const score = Number(h.reach_score) ? `Reach score ${Number(h.reach_score)}/100` : '';
+      return `<div style="font-size:11px;margin-top:2px;color:#4a2d73;font-weight:700;">${i === 0 ? '⭐ Best pick · ' : ''}${score}${h.why ? ` <span style="font-weight:400;color:#888;">${pcalEscapeHtml(h.why)}</span>` : ''}</div>`;
+    }
+
     // Past results from Meta (facebook_post_performance, synced every 6 hours).
     let pcalHistory = null;
     async function renderPcalReach() {
@@ -7246,14 +7268,16 @@
         const rows = await pcalHistory;
         const slotHour = [10, 12, 15, 18, 21][pcalSelectedSlot];
         const isVideo = pcalSelected.contentType === 'Video';
-        const lines = [['Facebook views', 'facebook'], ['Instagram reach', 'instagram']].map(([label, platform]) => {
+        const clock = h => (h > 12 ? h - 12 : h) + (h >= 12 ? ' PM' : ' AM');
+        box.innerHTML = [['Facebook views', 'facebook'], ['Instagram reach', 'instagram']].map(([label, platform]) => {
           const e = estimateReach(rows, { platform, isVideo, slotHour, now: Date.now() });
-          if (!e) return `${label}: not enough past posts`;
-          const basis = e.usedSlot ? `${e.count} past posts around this time` : `${e.count} past posts, all times`;
-          const best = e.bestHour === null ? '' : ` Best time so far: ${e.bestHour > 12 ? e.bestHour - 12 + ' PM' : e.bestHour + (e.bestHour === 12 ? ' PM' : ' AM')}.`;
-          return `<b>${label}: about ${e.mid.toLocaleString()}</b> (usually ${e.low.toLocaleString()} to ${e.high.toLocaleString()}; ${basis}).${best}`;
-        });
-        box.innerHTML = `📈 Estimate for a ${isVideo ? 'video' : 'image'} post<br>${lines.join('<br>')}<br>Based on format and time only, not this image or caption.`;
+          return `<div style="flex:1;min-width:180px;background:#fff;border-radius:10px;padding:10px 12px;">
+            <div style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;">${label}</div>
+            <div style="font-size:28px;font-weight:800;color:var(--primary-purple);">${e ? '~' + e.mid.toLocaleString() : '—'}</div>
+            <div style="font-size:12px;color:#555;">${e ? `Usually ${e.low.toLocaleString()} to ${e.high.toLocaleString()}` : 'Not enough past posts'}</div>
+            ${e && e.bestHour !== null ? `<div style="font-size:12px;font-weight:700;">Best time: ${clock(e.bestHour)}</div>` : ''}
+          </div>`;
+        }).join('') + `<div class="pcal-hint" style="width:100%;margin:0;">From past ${isVideo ? 'video' : 'image'} posts. It does not judge this picture or caption.</div>`;
       } catch (e) {
         pcalHistory = null;
         box.textContent = 'Estimate unavailable: ' + e.message;
@@ -7425,6 +7449,11 @@
         ${previewHtml ? `<div class="pcal-preview-box">${previewHtml}</div>` : ''}
         <button type="button" class="btn" style="padding:6px 12px;font-size:12px;background:#FFF3E0;color:#E65100;" onclick="pcalCheckImage(this)">🔍 Check image</button>
         <div id="pcalCheckResult"></div>
+        <div style="margin-top:16px;padding:14px;border:2px solid var(--primary-purple);border-radius:12px;background:#faf7fd;">
+          <div style="font-weight:700;margin-bottom:10px;">📊 Scoreboard</div>
+          <div id="pcalReach" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
+          <div id="pcalCopyScore" style="margin-top:10px;"></div>
+        </div>
         <div class="form-group" style="margin-top:16px;">
           <label>Post between</label>
           <div style="display:flex;gap:8px;align-items:center;">
@@ -7433,7 +7462,6 @@
             <input type="date" id="pcalToInput" min="${todayStr}" aria-label="To date">
           </div>
           <div class="pcal-hint">AI picks the day, time and hashtags from past results, and sometimes tests another time.</div>
-          <div id="pcalReach" class="pcal-hint"></div>
         </div>
         <div class="form-group">
           <label>Primary text</label>
@@ -7451,6 +7479,8 @@
         <button class="btn btn-primary" id="pcalSaveBtn" onclick="savePcalSchedule()">Add to posting pool</button>
         <div id="pcalMsg"></div>`;
       renderPcalReach();
+      document.getElementById('pcalPrimaryText').addEventListener('input', renderPcalCopyScore);
+      renderPcalCopyScore();
       pcalUpdateWaPreview();
       if (pcalSelected.isFolder) loadPcalFolderPicker();
     }
@@ -7487,11 +7517,12 @@
             <div><strong>Desire fulfilled:</strong> ${pcalEscapeHtml(a.desire_fulfilled || '—')}</div>
           </div>
         `;
-        const headlinesHtml = (data.headlines || []).map(h => `
+        const headlinesHtml = (data.headlines || []).map((h, i) => `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eee;">
             <div style="flex:1;">
               <div>${pcalEscapeHtml(h.headline || '')}</div>
               <div style="color:#888;font-size:11px;margin-top:2px;">keyword: ${pcalEscapeHtml(h.keyword || '—')} · ${pcalEscapeHtml(h.formula || '')}</div>
+              ${pcalHeadlineBadge(h, i)}
             </div>
             <button type="button" class="btn btn-primary" style="padding:4px 10px;font-size:11px;white-space:nowrap;" data-headline="${pcalEscapeHtml(h.headline || '')}" onclick="pcalUseHeadline(this)">Use this</button>
           </div>
@@ -7499,7 +7530,14 @@
 
         panel.innerHTML = analysisHtml + headlinesHtml + `
           <button type="button" class="btn" style="padding:6px 12px;font-size:11px;margin-top:10px;background:#eee;color:#333;" onclick="pcalGenerateHeadlines()">🔄 Regenerate</button>
+          <button type="button" class="btn" style="padding:6px 12px;font-size:11px;margin-top:10px;background:#eee;color:#333;" onclick="pcalUndoHeadline()">↩ Undo, keep my text</button>
         `;
+        const best = (data.headlines || [])[0];
+        if (best) {
+          pcalTextBeforePick = textarea.value;
+          textarea.value = pcalWithHeadline(textarea.value, best.headline);
+          renderPcalCopyScore();
+        }
       } catch (e) {
         panel.innerHTML = `<span style="color:#dc2626;">❌ ${pcalEscapeHtml(e.message)}</span>
           <button type="button" class="btn" style="padding:6px 12px;font-size:11px;margin-top:10px;background:#eee;color:#333;" onclick="pcalGenerateHeadlines()">🔄 Try again</button>`;
@@ -7508,8 +7546,18 @@
       }
     }
 
+    let pcalTextBeforePick = null;
+
     function pcalUseHeadline(btn) {
-      document.getElementById('pcalPrimaryText').value = btn.dataset.headline;
+      const text = document.getElementById('pcalPrimaryText');
+      text.value = pcalWithHeadline(text.value, btn.dataset.headline);
+      renderPcalCopyScore();
+    }
+
+    function pcalUndoHeadline() {
+      if (pcalTextBeforePick === null) return;
+      document.getElementById('pcalPrimaryText').value = pcalTextBeforePick;
+      renderPcalCopyScore();
     }
 
     // ── 🔎 Search-ranked post ────────────────────────────────────
@@ -7614,6 +7662,7 @@
     function pcalUseSocialSeo(i) {
       const p = pcalSocialSeoPackages[i];
       if (p) document.getElementById('pcalPrimaryText').value = pcalSocialSeoCaption(p);
+      renderPcalCopyScore();
     }
 
     async function pcalCopySocialSeo(btn, i, field) {
@@ -8005,6 +8054,7 @@
             <div style="flex:1;">
               <div>${pcalEscapeHtml(h.headline || '')}</div>
               <div style="color:#888;font-size:11px;margin-top:2px;">keyword: ${pcalEscapeHtml(h.keyword || '—')} · ${pcalEscapeHtml(h.formula || '')}</div>
+              ${pcalHeadlineBadge(h, i)}
             </div>
             <button type="button" class="btn btn-primary" style="padding:4px 10px;font-size:11px;white-space:nowrap;" data-headline="${pcalEscapeHtml(h.headline || '')}" onclick="pcalPickHeadline(this, '${pcalEscapeHtml(contentId)}')">Use this</button>
           </div>
@@ -8021,8 +8071,8 @@
     async function pcalPickHeadline(btn, contentId) {
       const panel = btn.closest('.pcal-copywriter-inline');
       const msg = panel.querySelector('.pcal-copywriter-msg');
-      const headline = btn.dataset.headline;
       const row = btn.closest('.pcal-sched-row');
+      const headline = pcalWithHeadline(row.dataset.primaryText, btn.dataset.headline);
       const dateStr = pcalCalOpenDate;
 
       btn.disabled = true;

@@ -24,6 +24,9 @@
 //    OPENAI_MODEL — defaults to 'gpt-4o' (needs vision support for stage 1)
 // ============================================================================
 
+import { pastOpeners } from '../_lib/auto-schedule.js';
+import { supabaseQuery } from './posting-calendar.js';
+
 const COPYWRITER_MD_URL = 'https://raw.githubusercontent.com/KaprukaDM/kapruka-campaign-portal/main/COPYWRITER.md';
 
 // Used only if the GitHub fetch fails (rate limit, network blip, file
@@ -109,7 +112,7 @@ async function analyzeProductImage(env, imageUrl) {
   return JSON.parse(raw);
 }
 
-async function generateHeadlines(env, analysis, guidelines, existingText) {
+async function generateHeadlines(env, analysis, guidelines, existingText, past) {
   const model = env.OPENAI_MODEL || 'gpt-4o';
   const systemPrompt = `You are Kapruka's headline copywriter. Follow these house guidelines exactly:
 
@@ -117,7 +120,15 @@ ${guidelines}
 
 Generate 4 to 5 distinct headline options for the product/analysis you're given. Each headline must pass the structure checklist in section 7 of the guidelines above. Vary the formula used across the options (don't submit multiple variations of the same formula) — draw from the different formulas in section 2, matched to the identified target_market per section 4.
 
-Respond as a single JSON object: {"headlines": [{"headline": "...", "keyword": "...", "formula": "which section-2 formula this uses"}, ...]}, with 4 to 5 items in the array.`;
+The goal is maximum organic reach on Facebook and Instagram in Sri Lanka: a first line that stops the
+scroll, names the thing people search for, and invites a comment, share or save. No engagement bait
+("tag a friend to win", "like if"), which Meta demotes. Never invent prices, discounts or stock claims.
+Learn from these opening lines of Kapruka's own past posts.
+Reached the most: ${JSON.stringify(past.best)}
+Reached the least: ${JSON.stringify(past.worst)}
+Score every headline 0-100 for expected reach, judged against those, and say in a few words why.
+
+Respond as a single JSON object: {"headlines": [{"headline": "...", "keyword": "...", "formula": "which section-2 formula this uses", "reach_score": 0, "why": "..."}, ...]}, with 4 to 5 items in the array.`;
 
   const userPayload = {
     product_analysis: analysis,
@@ -143,7 +154,8 @@ Respond as a single JSON object: {"headlines": [{"headline": "...", "keyword": "
   if (!raw) throw new Error('No headlines returned.');
   const parsed = JSON.parse(raw);
   if (!Array.isArray(parsed.headlines) || !parsed.headlines.length) throw new Error('Malformed headline response.');
-  return parsed.headlines;
+  // Best first: the page treats the first one as the pick.
+  return parsed.headlines.sort((a, b) => (Number(b.reach_score) || 0) - (Number(a.reach_score) || 0));
 }
 
 export async function onRequestPost(context) {
@@ -159,12 +171,14 @@ export async function onRequestPost(context) {
     const imageUrl = toDirectImageUrl(mediaUrl);
     if (!imageUrl) return json({ error: 'Could not resolve a usable image URL from this post\'s media.' }, 400);
 
-    const [analysis, guidelines] = await Promise.all([
+    const [analysis, guidelines, history] = await Promise.all([
       analyzeProductImage(env, imageUrl),
       fetchCopywriterGuidelines(),
+      // Past results sharpen the ranking but are not required.
+      supabaseQuery('facebook_post_performance?order=created_time.desc&limit=1000').catch(() => []),
     ]);
 
-    const headlines = await generateHeadlines(env, analysis, guidelines, existingText);
+    const headlines = await generateHeadlines(env, analysis, guidelines, existingText, pastOpeners(history, Date.now()));
 
     return json({ ok: true, analysis, headlines });
   } catch (e) {
