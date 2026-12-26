@@ -2291,8 +2291,13 @@
               🟢 Good to Go
               <span style="font-size:12px;font-weight:500;color:var(--primary-purple);cursor:pointer;" onclick="loadPostingCalendar()">↻ Refresh</span>
             </h2>
+            <div class="pcal-filter">
+              <button type="button" class="pcal-filter-btn active" id="pcalTabReady" onclick="showPcalBucket(false)">Ready</button>
+              <button type="button" class="pcal-filter-btn" id="pcalTabFlagged" onclick="showPcalBucket(true)">🚩 AI Flagged</button>
+            </div>
             <div id="pcalFilter" class="pcal-filter"></div>
             <div id="pcalList" class="pcal-list"><div class="pcal-empty">Loading…</div></div>
+            <div id="pcalFlaggedList" class="pcal-list" style="display:none;"></div>
           </div>
 
           <div class="card" id="pcalRightPanel">
@@ -7057,7 +7062,60 @@
       return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
+    function showPcalBucket(flagged) {
+      document.getElementById('pcalTabReady').classList.toggle('active', !flagged);
+      document.getElementById('pcalTabFlagged').classList.toggle('active', flagged);
+      document.getElementById('pcalFilter').style.display = flagged ? 'none' : '';
+      document.getElementById('pcalList').style.display = flagged ? 'none' : '';
+      document.getElementById('pcalFlaggedList').style.display = flagged ? '' : 'none';
+    }
+
+    async function loadPcalFlagged() {
+      const list = document.getElementById('pcalFlaggedList');
+      try {
+        const res = await fetch('/api/posting-calendar?flagged=1');
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        document.getElementById('pcalTabFlagged').textContent = `🚩 AI Flagged (${data.flagged.length})`;
+        list.innerHTML = data.flagged.length ? data.flagged.map(p => {
+          const thumbUrl = pcalDriveThumbUrl(p.mediaUrl);
+          return `
+          <div class="pcal-post" style="cursor:default;">
+            <div class="pcal-row1">
+              <span>#${pcalEscapeHtml(p.contentId)} · ${pcalEscapeHtml(p.page)}</span>
+              <button type="button" class="pcal-remove-btn" onclick="pcalReleaseFlagged(this, ${Number(p.studioId)})">Not AI, release</button>
+            </div>
+            <div class="pcal-row2">
+              ${thumbUrl ? `<a href="${pcalEscapeHtml(p.mediaUrl)}" target="_blank" rel="noopener"><img class="pcal-thumb" src="${thumbUrl}" loading="lazy"></a>` : ''}
+              <div style="font-size:12.5px;color:#333;">${pcalEscapeHtml(p.reason)}</div>
+            </div>
+          </div>`;
+        }).join('') : '<div class="pcal-empty">Nothing flagged.</div>';
+      } catch (error) {
+        list.innerHTML = `<div class="pcal-empty">Failed to load: ${pcalEscapeHtml(error.message)}</div>`;
+      }
+    }
+
+    async function pcalReleaseFlagged(btn, studioId) {
+      if (!confirm('Release this back to Ready? The AI check will be skipped for it.')) return;
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/posting-calendar', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ releaseStudioId: studioId })
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Release failed');
+        await loadPostingCalendar();
+      } catch (e) {
+        alert('Release failed: ' + e.message);
+        btn.disabled = false;
+      }
+    }
+
     async function loadPostingCalendar() {
+      loadPcalFlagged();
       const list = document.getElementById('pcalList');
       list.innerHTML = '<div class="pcal-empty">Loading…</div>';
       try {
@@ -7626,7 +7684,7 @@
 
       const btn = document.getElementById('pcalSaveBtn');
       btn.disabled = true;
-      msg.innerHTML = '<div class="pcal-hint">Saving…</div>';
+      msg.innerHTML = '<div class="pcal-hint">Checking the image for AI, then saving…</div>';
       try {
         const res = await fetch('/api/posting-calendar', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -7645,6 +7703,13 @@
           await loadPcalSlots();
           await loadPcalCalendar();
           throw new Error(result.error);
+        }
+        if (result.aiFlagged) {
+          pcalSelected = null;
+          await loadPostingCalendar();
+          document.getElementById('pcalRightPanel').innerHTML =
+            `<div class="pcal-msg err">${pcalEscapeHtml(result.error)}</div>`;
+          return;
         }
         if (!res.ok || result.error) throw new Error(result.error || 'Save failed');
         let warn = result.studioSynced === false ? '<br>(Added to the sheet, but couldn\'t update the Studio Calendar status — update it manually.)' : '';

@@ -15,16 +15,8 @@
 // showed for them under the old row-order inference.
 //
 // functions/*.js are ES modules for Cloudflare but this repo has no root
-// package.json declaring "type":"module", so the real source is loaded through
-// a data: URL (same trick as scripts/test-studio-posted-sync.mjs).
 // ---------------------------------------------------------------------------
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-
-const here = dirname(fileURLToPath(import.meta.url));
-const src = readFileSync(join(here, '..', 'functions', 'api', 'posting-calendar.js'), 'utf8');
-const mod = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(src));
+const mod = await import('../functions/api/posting-calendar.js');
 const {
   parseSlotIndex, assignSlots, slotAvailability, monthOccupancy, slotCellValue,
   scheduleSerial, scheduleStamp, serialToStamp, slotIndexFromSerial, appendedRowNumber

@@ -98,6 +98,8 @@
 //  still works, `metaScheduled` just comes back empty.
 // ============================================================================
 
+import { checkMedia } from '../_lib/ai-check.js';
+
 const SHEET_NAME = 'Content Approval List';
 const GRAPH_VERSION = 'v21.0';
 const COL = {
@@ -694,6 +696,20 @@ export async function onRequestGet(context) {
       return json({ days: monthOccupancy(sheetRows, y, m), slotsPerDay: POSTING_SLOTS.length, slotLabels: SLOT_LABELS, metaScheduled, metaSyncError, metaConfigured });
     }
 
+    // The "AI Flagged" bucket: items the AI check moved to Hold.
+    if (url.searchParams.get('flagged')) {
+      const held = await supabaseQuery(
+        `studio_calendar?studio_status=eq.Hold&hold_reason=like.${encodeURIComponent('AI check:*')}&order=date.asc`
+      );
+      return json({ flagged: held.map(item => ({
+        studioId: item.id,
+        contentId: `STU-${item.id}`,
+        page: normalizePage(item.page_name),
+        mediaUrl: item.content_link || item.reference_links || '',
+        reason: item.hold_reason
+      })) });
+    }
+
     const studioItems = await supabaseQuery(
       `studio_calendar?studio_status=eq.${encodeURIComponent('Good to Go')}&order=date.asc`
     );
@@ -802,6 +818,27 @@ export async function onRequestPost(context) {
       mediaType = 'Image';
     }
 
+    // AI-slop gate. A flagged item goes to Hold and never reaches the sheet the
+    // posting bot reads. A reviewer's release (PATCH releaseStudioId) skips it.
+    if (!String(item.hold_reason || '').startsWith('AI override')) {
+      let ai;
+      try {
+        ai = await checkMedia(env, token, mediaUrl.split(',').filter(Boolean), mediaType === 'Video');
+      } catch (e) {
+        return json({ error: `The AI check could not run, so nothing was scheduled: ${e.message}` }, 502);
+      }
+      if (ai.flagged) {
+        await supabaseQuery(`studio_calendar?id=eq.${encodeURIComponent(studioId)}`, 'PATCH', {
+          studio_status: 'Hold',
+          hold_reason: `AI check: ${ai.score}% — ${ai.reasons}`.slice(0, 500)
+        });
+        return json({
+          error: `Not scheduled. AI check scored this ${ai.score}%: ${ai.reasons} It is now in AI Flagged.`,
+          aiFlagged: true, score: ai.score
+        }, 422);
+      }
+    }
+
     const whatsappLink = await buildWhatsAppLink(env, productName);
     // The link is appended as its own line under the caption text, so it goes
     // out as part of the actual published post (Content.gs posts column E
@@ -852,7 +889,23 @@ export async function onRequestPost(context) {
 export async function onRequestPatch(context) {
   const { env, request } = context;
   try {
-    const { contentId, date, primaryText, slotIndex } = await request.json();
+    const { contentId, date, primaryText, slotIndex, releaseStudioId } = await request.json();
+
+    // Reviewer says a flagged item is fine: back to Good to Go, check skipped.
+    if (releaseStudioId) {
+      const id = encodeURIComponent(releaseStudioId);
+      const items = await supabaseQuery(`studio_calendar?id=eq.${id}`);
+      const reason = String(items[0]?.hold_reason || '');
+      if (items[0]?.studio_status !== 'Hold' || !reason.startsWith('AI check:')) {
+        return json({ error: 'This item is not in AI Flagged any more. Refresh and try again.' }, 409);
+      }
+      await supabaseQuery(`studio_calendar?id=eq.${id}`, 'PATCH', {
+        studio_status: 'Good to Go',
+        hold_reason: `AI override (was ${reason})`.slice(0, 500)
+      });
+      return json({ ok: true });
+    }
+
     if (!contentId) return json({ error: 'contentId is required' }, 400);
     if (!date && typeof primaryText !== 'string') return json({ error: 'date or primaryText is required' }, 400);
 

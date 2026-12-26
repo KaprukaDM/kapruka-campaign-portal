@@ -144,6 +144,9 @@ globalThis.fetch = async (input, init = {}) => {
   }
 
   if (url.includes('graph.facebook.com')) return json({ data: [] });
+  // AI check: every file is clean and scores low.
+  if (url.includes('googleapis.com/drive/v3/files/')) return new Response('photo');
+  if (url.includes('api.openai.com')) return json({ choices: [{ message: { content: '{"score":5,"reasons":""}' } }] });
   if (url.includes('api.short.io')) return json({ shortURL: 'https://kapruka.s.gy/fake' });
 
   return realFetch(input, init);
@@ -152,7 +155,7 @@ globalThis.fetch = async (input, init = {}) => {
 const api = await import('../functions/api/posting-calendar.js');
 const env = {
   GOOGLE_CLIENT_ID: 'fake', GOOGLE_CLIENT_SECRET: 'fake', GOOGLE_REFRESH_TOKEN: 'fake',
-  CONTENT_SHEET_ID: SHEET_ID,
+  CONTENT_SHEET_ID: SHEET_ID, OPENAI_API_KEY: 'fake',
 };
 
 // ── Rendering the fake sheet the way Sheets would show it ──────────────────
