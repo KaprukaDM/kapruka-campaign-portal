@@ -1465,6 +1465,7 @@
         <button class="tab-btn" data-tab="hotproducts" onclick="switchTab('hotproducts')">🔥 Hot Products</button>
         <button class="tab-btn" data-tab="departments" onclick="switchTab('departments')">🏢 Department Config</button>
         <button class="tab-btn" data-tab="postingcal" onclick="switchTab('postingcal')">🗓️ Posting Calendar</button>
+        <button class="tab-btn" data-tab="social" onclick="switchTab('social')">📱 Social Media Posts</button>
         <button class="tab-btn" data-tab="seo" onclick="switchTab('seo')">🔍 SEO Performance</button>
         <button class="tab-btn" data-tab="creativestrategy" onclick="switchTab('creativestrategy')">🎯 Post Creative Strategy</button>
         <button class="tab-btn" id="usersTabBtn" style="display:none;" onclick="switchTab('users')">👤 User Management</button>
@@ -2306,6 +2307,18 @@
         </div>
       </div>
 
+      <!-- Social Media Posts: the Content Approval List, inside the portal -->
+      <div id="tab-social" class="tab-content">
+        <div class="card">
+          <h2 style="display:flex;justify-content:space-between;align-items:center;">📱 Social Media Posts
+            <span style="font-size:12px;font-weight:500;color:var(--primary-purple);cursor:pointer;" onclick="loadSocialPosts()">↻ Refresh</span>
+          </h2>
+          <div id="socialStates" class="pcal-filter"></div>
+          <div id="socialPlatforms" class="pcal-filter"></div>
+          <div id="socialList" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </div>
+
       <!-- SEO Performance Tab -->
       <div id="tab-seo" class="tab-content">
         <div class="card">
@@ -2880,7 +2893,7 @@
 
         setTimeout(() => {
           const hash = window.location.hash.substring(1);
-          if (hash && ['requests', 'products', 'content', 'studio', 'promos', 'dmapprovals', 'hotproducts', 'departments', 'postingcal', 'seo', 'users'].includes(hash)) {
+          if (hash && ['requests', 'products', 'content', 'studio', 'promos', 'dmapprovals', 'hotproducts', 'departments', 'postingcal', 'social', 'seo', 'users'].includes(hash)) {
             switchTab(hash);
           }
         }, 300);
@@ -2981,6 +2994,8 @@
       } else if (tab === 'postingcal') {
         loadPostingCalendar();
         loadPcalCalendar();
+      } else if (tab === 'social') {
+        loadSocialPosts();
       } else if (tab === 'seo') {
         checkSeoGate();
       } else if (tab === 'users') {
@@ -6772,6 +6787,7 @@
       { key: 'hotproducts', label: 'Hot Products' },
       { key: 'departments', label: 'Department Config' },
       { key: 'postingcal', label: 'Posting Calendar' },
+      { key: 'social', label: 'Social Media Posts' },
       { key: 'seo', label: 'SEO Performance' },
       { key: 'creativestrategy', label: 'Post Creative Strategy' },
     ];
@@ -7052,6 +7068,66 @@
       currentStudioYear = now.getFullYear();
     })();
 
+    // ── Social Media Posts ───────────────────────────────────────
+    const SOCIAL_STATES = [['ready', 'Ready'], ['pool', 'Pool'], ['posted', 'Posted'], ['failed', 'Failed'], ['flagged', '🚩 AI Flagged']];
+    const SOCIAL_PLATFORMS = [['all', 'All platforms'], ['Meta', 'Facebook + Instagram'], ['TikTok', 'TikTok']];
+    let socialRows = [], socialState = 'pool', socialPlatform = 'all';
+
+    async function loadSocialPosts() {
+      const list = document.getElementById('socialList');
+      list.innerHTML = '<div class="pcal-empty">Loading…</div>';
+      try {
+        const [all, ready, flagged] = await Promise.all(['?all=1', '', '?flagged=1'].map(async q => {
+          const data = await (await fetch('/api/posting-calendar' + q)).json();
+          if (data.error) throw new Error(data.error);
+          return data;
+        }));
+        socialRows = [
+          ...all.rows,
+          ...ready.posts.map(p => ({ ...p, platform: 'Meta', text: p.primaryText, state: 'ready', at: '' })),
+          ...flagged.flagged.map(p => ({ ...p, platform: 'Meta', text: '', state: 'flagged', at: '', note: p.reason }))
+        ];
+        renderSocialPosts();
+      } catch (e) {
+        list.innerHTML = `<div class="pcal-empty">Failed to load: ${pcalEscapeHtml(e.message)}</div>`;
+      }
+    }
+
+    function setSocialFilter(kind, value) {
+      if (kind === 'state') socialState = value; else socialPlatform = value;
+      renderSocialPosts();
+    }
+
+    function renderSocialPosts() {
+      const onPlatform = socialRows.filter(r => socialPlatform === 'all' || r.platform === socialPlatform || r.platform === 'Both');
+      const button = (kind, [value, label], active, count) =>
+        `<button type="button" class="pcal-filter-btn${active ? ' active' : ''}" onclick="setSocialFilter('${kind}', '${value}')">${label}${count === undefined ? '' : ` (${count})`}</button>`;
+      document.getElementById('socialStates').innerHTML = SOCIAL_STATES
+        .map(s => button('state', s, socialState === s[0], onPlatform.filter(r => r.state === s[0]).length)).join('');
+      document.getElementById('socialPlatforms').innerHTML = SOCIAL_PLATFORMS
+        .map(p => button('platform', p, socialPlatform === p[0])).join('');
+
+      // Upcoming first for the pool; newest first for history.
+      const rows = onPlatform.filter(r => r.state === socialState)
+        .sort((a, b) => socialState === 'pool' ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at));
+      document.getElementById('socialList').innerHTML = rows.slice(0, 100).map(r => {
+        const thumb = pcalDriveThumbUrl(r.mediaUrl);
+        const safeLink = /^https:/.test(r.mediaUrl || '') ? r.mediaUrl : '';
+        return `
+          <div class="pcal-post" style="cursor:default;">
+            <div class="pcal-row1">
+              <span>#${pcalEscapeHtml(r.contentId)} · ${pcalEscapeHtml(r.page)} · ${pcalEscapeHtml(r.platform)}</span>
+              <span>${pcalEscapeHtml(r.at)}</span>
+            </div>
+            <div class="pcal-row2">
+              ${thumb && safeLink ? `<a href="${pcalEscapeHtml(safeLink)}" target="_blank" rel="noopener"><img class="pcal-thumb" src="${thumb}" loading="lazy" onerror="this.style.display='none'"></a>` : ''}
+              <div class="pcal-snippet">${pcalEscapeHtml(r.text)}</div>
+            </div>
+            ${r.note ? `<div class="pcal-hint" style="color:#c62828;">${pcalEscapeHtml(r.note)}</div>` : ''}
+          </div>`;
+      }).join('') || '<div class="pcal-empty">Nothing here.</div>';
+    }
+
     // ═══════════════════════════════════════════════════════════
     // POSTING CALENDAR — schedules Good-to-Go posts from the
     // Content Approval List sheet (via functions/api/posting-calendar.js)
@@ -7319,10 +7395,6 @@
       pcalSelected = pcalPosts.find(p => p.contentId === id);
       pcalFolderImages = [];
       pcalFolderOrder = [];
-      // New post → drop any slot picked for the previous one; the next
-      // loadPcalSlots() re-applies the default (first free slot).
-      pcalSlotData = null;
-      pcalSelectedSlot = null;
       renderPcalList();
       renderPcalForm();
     }
@@ -7354,9 +7426,13 @@
         <button type="button" class="btn" style="padding:6px 12px;font-size:12px;background:#FFF3E0;color:#E65100;" onclick="pcalCheckImage(this)">🔍 Check image</button>
         <div id="pcalCheckResult"></div>
         <div class="form-group" style="margin-top:16px;">
-          <label>Schedule date</label>
-          <input type="date" id="pcalDateInput" min="${todayStr}">
-          <div id="pcalSlotInfo"></div>
+          <label>Post between</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="date" id="pcalFromInput" min="${todayStr}" aria-label="From date">
+            <span>to</span>
+            <input type="date" id="pcalToInput" min="${todayStr}" aria-label="To date">
+          </div>
+          <div class="pcal-hint">AI picks the day, time and hashtags from past results, and sometimes tests another time.</div>
           <div id="pcalReach" class="pcal-hint"></div>
         </div>
         <div class="form-group">
@@ -7372,17 +7448,9 @@
           <input type="text" id="pcalProductName" placeholder="e.g. Floral Serenade Swiss Roll" oninput="pcalUpdateWaPreview()" style="width:100%;color:#111;background:#fff;">
           <div id="pcalWaPreview" style="font-size:12px;color:#888;margin-top:6px;"></div>
         </div>
-        <button class="btn btn-primary" id="pcalSaveBtn" onclick="savePcalSchedule()">Save schedule</button>
+        <button class="btn btn-primary" id="pcalSaveBtn" onclick="savePcalSchedule()">Add to posting pool</button>
         <div id="pcalMsg"></div>`;
-      document.getElementById('pcalDateInput').addEventListener('change', loadPcalSlots);
       renderPcalReach();
-      // A slot clicked on the calendar grid before any post was selected was
-      // held; now there's a post to attach it to, so apply the held date and
-      // let loadPcalSlots() re-check the slot and select it.
-      if (pcalPendingSlotPick) {
-        document.getElementById('pcalDateInput').value = pcalPendingSlotPick.date;
-        loadPcalSlots();
-      }
       pcalUpdateWaPreview();
       if (pcalSelected.isFolder) loadPcalFolderPicker();
     }
@@ -7624,123 +7692,18 @@
       renderPcalFolderPicker();
     }
 
-    // ── Time-slot picker ─────────────────────────────────────────
-    // The chips are the actual control for which of the day's five slots the
-    // post goes into — savePcalSchedule() sends pcalSelectedSlot and the API
-    // writes that slot, rather than the server auto-picking from row order.
-    let pcalSlotData = null;        // last /?slotsFor= response for the chosen date
-    let pcalSelectedSlot = null;    // index into pcalSlotData.slots, or null when the day is full
-
-    // A slot clicked over on the CALENDAR GRID, waiting to be applied: the grid
-    // renders from the cached month payload, so the pick is never trusted from
-    // there — it's re-checked against /?slotsFor= (the same authoritative call
-    // the chips use) and only then becomes the selection. Shaped {date, index}
-    // so a slot picked before any post is selected survives until one is.
-    let pcalPendingSlotPick = null;
-
-    async function loadPcalSlots() {
-      const d = document.getElementById('pcalDateInput').value;
-      const slotInfo = document.getElementById('pcalSlotInfo');
-      if (!slotInfo) return;
-      if (!d) { pcalSlotData = null; pcalSelectedSlot = null; slotInfo.innerHTML = ''; return; }
-      slotInfo.innerHTML = '<div class="pcal-hint">Checking availability…</div>';
-      try {
-        const res = await fetch('/api/posting-calendar?slotsFor=' + encodeURIComponent(d));
-        const info = await res.json();
-        if (info.error) throw new Error(info.error);
-        pcalSlotData = info;
-
-        // A grid pick for this date gets first say — but only if it's still
-        // free according to this fresh read. If it was taken in between, the
-        // pick is refused BY NAME rather than silently sliding to another slot.
-        let notice = '';
-        if (pcalPendingSlotPick && pcalPendingSlotPick.date === d) {
-          const wanted = pcalPendingSlotPick.index;
-          const slot = info.slots[wanted];
-          pcalPendingSlotPick = null;
-          if (slot && slot.available) {
-            pcalSelectedSlot = wanted;
-            renderPcalSlots();
-            if (pcalCalOpenDate) renderPcalCalDayDetail(pcalCalOpenDate);
-            return;
-          }
-          const label = slot ? slot.time : `slot ${wanted + 1}`;
-          const holder = slot && slot.takenBy ? ` by ${slot.takenBy}` : '';
-          notice = `${label} on ${d} was taken${holder} just now — not booked. Pick another slot below.`;
-        }
-
-        // Keep the user's pick when it's still free on this date; otherwise
-        // fall back to the first free slot — the same default as before, so
-        // nothing changes for someone who never clicks a chip.
-        const keep = pcalSelectedSlot !== null && info.slots[pcalSelectedSlot] && info.slots[pcalSelectedSlot].available;
-        if (!keep) pcalSelectedSlot = info.stacking ? null : info.nextAvailableIndex;
-        renderPcalSlots(notice);
-        // Keep the grid's slot strip showing the same selection as the chips.
-        if (pcalCalOpenDate) renderPcalCalDayDetail(pcalCalOpenDate);
-      } catch (error) {
-        pcalSlotData = null;
-        pcalSelectedSlot = null;
-        pcalPendingSlotPick = null;
-        slotInfo.innerHTML = `<div class="pcal-hint">Couldn't check availability: ${pcalEscapeHtml(error.message)}</div>`;
-      }
-    }
-
-    function renderPcalSlots(notice) {
-      const slotInfo = document.getElementById('pcalSlotInfo');
-      if (!slotInfo) return;
-      const info = pcalSlotData;
-      if (!info) { slotInfo.innerHTML = ''; return; }
-
-      const html = info.slots.map(s => {
-        const taken = !s.available;
-        const isSelected = !taken && s.index === pcalSelectedSlot;
-        const title = taken
-          ? (s.takenBy ? `${s.time} is already taken by ${s.takenBy}` : `${s.time} is already taken`)
-          : `Schedule this post into ${s.time}`;
-        return `<span class="pcal-slot ${taken ? 'taken' : 'free'}${isSelected ? ' next' : ''}"
-          role="radio" aria-checked="${isSelected}" aria-disabled="${taken}"
-          tabindex="${taken ? '-1' : '0'}" data-slot="${s.index}"
-          title="${pcalEscapeHtml(title)}"
-          onclick="pickPcalSlot(${s.index})" onkeydown="pcalSlotKeydown(event, ${s.index})">${pcalEscapeHtml(s.time)}</span>`;
-      }).join('');
-
-      const selected = pcalSelectedSlot !== null ? info.slots[pcalSelectedSlot] : null;
-      const hint = info.stacking
-        ? 'All 5 slots taken that day — this will stack on the 9:00 PM slot.'
-        : `Scheduling into ${pcalEscapeHtml(selected ? selected.time : '—')}. ${info.freeCount} of ${info.slots.length} slots free.`;
-
-      const noticeHtml = notice
-        ? `<div class="pcal-msg err" style="margin-top:8px;">${pcalEscapeHtml(notice)}</div>`
-        : '';
-      slotInfo.innerHTML = `<div class="pcal-slots" role="radiogroup" aria-label="Posting time slot">${html}</div><div class="pcal-hint">${hint}</div>${noticeHtml}`;
-      renderPcalReach();
-    }
-
-    function pickPcalSlot(index, refocus) {
-      if (!pcalSlotData) return;
-      const slot = pcalSlotData.slots[index];
-      if (!slot || !slot.available) return; // taken chips are inert
-      pcalSelectedSlot = index;
-      renderPcalSlots();
-      if (refocus) {
-        const chip = document.querySelector(`#pcalSlotInfo .pcal-slot[data-slot="${index}"]`);
-        if (chip) chip.focus();
-      }
-    }
-
-    function pcalSlotKeydown(event, index) {
-      if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
-      event.preventDefault();
-      pickPcalSlot(index, true);
-    }
+    // Index of the chosen slot. The pool picks it on the server, so it stays
+    // null here and the reach estimate covers all times.
+    let pcalSelectedSlot = null;
 
     async function savePcalSchedule() {
-      const d = document.getElementById('pcalDateInput').value;
+      const from = document.getElementById('pcalFromInput').value;
+      const to = document.getElementById('pcalToInput').value;
       const text = document.getElementById('pcalPrimaryText').value;
       const productName = document.getElementById('pcalProductName').value;
       const msg = document.getElementById('pcalMsg');
       if (!pcalSelected || !pcalSelected.studioId) { msg.innerHTML = '<div class="pcal-msg err">No post selected — click Refresh and pick a post again.</div>'; return; }
-      if (!d) { msg.innerHTML = '<div class="pcal-msg err">Pick a date.</div>'; return; }
+      if (!from || !to) { msg.innerHTML = '<div class="pcal-msg err">Pick both dates.</div>'; return; }
 
       const btn = document.getElementById('pcalSaveBtn');
       btn.disabled = true;
@@ -7749,21 +7712,11 @@
         const res = await fetch('/api/posting-calendar', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            studioId: pcalSelected.studioId, date: d, primaryText: text, productName,
-            // The chip the user picked. null only when the day is already
-            // full, where the API stacks on the last slot as before.
-            slotIndex: pcalSelectedSlot,
+            studioId: pcalSelected.studioId, from, to, primaryText: text, productName,
             mediaOrder: pcalSelected.isFolder ? pcalFolderOrder : undefined
           })
         });
         const result = await res.json();
-        // Someone else took the slot between load and save — show why and put
-        // fresh chips up rather than double-booking the slot.
-        if (res.status === 409 && result.slotConflict) {
-          await loadPcalSlots();
-          await loadPcalCalendar();
-          throw new Error(result.error);
-        }
         if (result.aiFlagged) {
           pcalSelected = null;
           await loadPostingCalendar();
@@ -7778,12 +7731,9 @@
         // confirmation quotes exactly what landed there.
         if (result.stampFormatted === false) warn += '<br>(Saved, but the cell\'s date+time format couldn\'t be applied — the stored value is correct, the cell may display it differently.)';
         const stamp = result.scheduledAt ? `${result.scheduledAt} (${result.slot})` : `${result.date} @ ${result.slot}`;
-        const okHtml = `<div class="pcal-msg ok">Scheduled for ${stamp}${result.stacked ? ' (stacked)' : ''}.${warn}</div>`;
+        const okHtml = `<div class="pcal-msg ok">In the pool: AI set it for ${stamp}${result.testing ? ' (testing this time)' : ''}.${warn}</div>`;
         msg.innerHTML = okHtml;
         pcalSelected = null;
-        pcalSlotData = null;
-        pcalSelectedSlot = null;
-        pcalPendingSlotPick = null;
         await loadPostingCalendar();
         await loadPcalCalendar();
         // The panel reset throws away the element the confirmation was written
@@ -7902,108 +7852,7 @@
       }
     }
 
-    // ── Picking a slot straight off the calendar grid ──────────────────────
-    // Clicking a day opens its detail panel, which leads with a strip of the
-    // day's five slots in the same chip language as the scheduling form:
-    // struck-through red = taken, green = free and clickable, purple ring =
-    // the slot this post will land in.
-    //
-    // WHAT A FREE SLOT CLICK DOES: it targets the Good-to-Go post currently
-    // selected in the left-hand list — it sets that post's schedule date to
-    // this day and its slot to the one clicked, then Save books it. If NO post
-    // is selected yet, the click is remembered (date + slot) and a line in the
-    // panel says so; the moment a post is picked from the list, the held date
-    // and slot are applied to it. It never schedules anything on its own — the
-    // existing Save button is still the only thing that writes.
-    function pcalCalSlotStrip(dateStr) {
-      if (!pcalSlotLabels.length) return '';
-      const info = pcalCalByDate[dateStr];
-      const items = (info && info.items) || [];
-
-      // Taken slots come from the month payload's server-assigned slotIndex —
-      // the same assignSlots() result the chips are derived from, so the grid
-      // and the chips can't disagree about what's free.
-      const takenBy = {};
-      items.forEach(it => {
-        if (typeof it.slotIndex === 'number' && takenBy[it.slotIndex] === undefined) {
-          takenBy[it.slotIndex] = it;
-        }
-      });
-
-      const dateInput = document.getElementById('pcalDateInput');
-      const formDate = dateInput ? dateInput.value : null;
-      const heldHere = pcalPendingSlotPick && pcalPendingSlotPick.date === dateStr
-        ? pcalPendingSlotPick.index : null;
-
-      const chips = pcalSlotLabels.map((label, i) => {
-        const taken = takenBy[i] !== undefined;
-        // Highlight the slot this day would actually get: the live selection
-        // when the form is already on this date, else a held pick.
-        const isSelected = !taken && (heldHere !== null
-          ? i === heldHere
-          : (formDate === dateStr && i === pcalSelectedSlot));
-        const title = taken
-          ? `${label} is taken by ${takenBy[i].contentId || 'another post'}${takenBy[i].posted ? ' (already posted)' : ''}`
-          : (pcalSelected
-            ? `Schedule #${pcalSelected.contentId} into ${label} on ${dateStr}`
-            : `Hold ${label} on ${dateStr} — then pick a Good to Go post`);
-        return `<span class="pcal-slot ${taken ? 'taken' : 'free'}${isSelected ? ' next' : ''}"
-          role="radio" aria-checked="${isSelected}" aria-disabled="${taken}"
-          tabindex="${taken ? '-1' : '0'}" data-cal-slot="${i}"
-          title="${pcalEscapeHtml(title)}"
-          onclick="pickPcalCalSlot('${dateStr}', ${i})" onkeydown="pcalCalSlotKeydown(event, '${dateStr}', ${i})">${pcalEscapeHtml(label)}</span>`;
-      }).join('');
-
-      const freeCount = pcalSlotLabels.length - Object.keys(takenBy).length;
-      let hint;
-      if (!freeCount) {
-        hint = 'All slots taken that day — scheduling another post here stacks it on the last slot.';
-      } else if (heldHere !== null) {
-        hint = `${pcalSlotLabels[heldHere]} held — pick a Good to Go post on the left and it goes into this slot.`;
-      } else if (pcalSelected) {
-        hint = `Click a free slot to put #${pcalEscapeHtml(pcalSelected.contentId)} in it, then Save.`;
-      } else {
-        hint = 'Click a free slot to hold it, then pick a Good to Go post on the left.';
-      }
-
-      return `<div style="font-weight:700;margin-bottom:6px;">🕒 Time slots on ${pcalEscapeHtml(dateStr)}</div>
-        <div class="pcal-slots" role="radiogroup" aria-label="Time slots on ${pcalEscapeHtml(dateStr)}">${chips}</div>
-        <div class="pcal-hint">${hint}</div>`;
-    }
-
-    function pickPcalCalSlot(dateStr, index) {
-      const info = pcalCalByDate[dateStr];
-      const items = (info && info.items) || [];
-      // Taken chips are inert here too — the real refusal is the availability
-      // re-check below (and the API's 409), this just avoids a pointless call.
-      if (items.some(it => it.slotIndex === index)) return;
-
-      pcalPendingSlotPick = { date: dateStr, index };
-
-      const input = document.getElementById('pcalDateInput');
-      if (input) {
-        // A post is selected: put the form on this date and let loadPcalSlots()
-        // re-check the slot against live availability and apply it.
-        input.value = dateStr;
-        loadPcalSlots();
-      }
-      renderPcalCalDayDetail(dateStr);
-    }
-
-    function pcalCalSlotKeydown(event, dateStr, index) {
-      if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
-      event.preventDefault();
-      pickPcalCalSlot(dateStr, index);
-      const chip = document.querySelector(`#pcalCalDayDetail .pcal-slot[data-cal-slot="${index}"]`);
-      if (chip) chip.focus();
-    }
-
     function pickPcalCalDate(dateStr) {
-      const input = document.getElementById('pcalDateInput');
-      if (input) {
-        input.value = dateStr;
-        loadPcalSlots();
-      }
       renderPcalCalDayDetail(dateStr);
     }
 
@@ -8016,11 +7865,8 @@
       if (!detail) return;
       const info = pcalCalByDate[dateStr];
       const metaItems = pcalMetaByDate[dateStr] || [];
-      // The slot strip leads the panel — it's the point of clicking a day.
-      const slotStrip = pcalCalSlotStrip(dateStr);
-
       if ((!info || !info.items.length) && !metaItems.length) {
-        detail.innerHTML = `${slotStrip}<div class="pcal-hint" style="margin-top:10px;">Nothing scheduled on ${pcalEscapeHtml(dateStr)} yet.</div>`;
+        detail.innerHTML = `<div class="pcal-hint" style="margin-top:10px;">Nothing scheduled on ${pcalEscapeHtml(dateStr)} yet.</div>`;
         return;
       }
 
@@ -8062,7 +7908,7 @@
         `).join('')}
       ` : '';
 
-      detail.innerHTML = `${slotStrip}
+      detail.innerHTML = `
         <div style="font-weight:700;margin:14px 0 6px;">📅 Scheduled on ${pcalEscapeHtml(dateStr)}</div>${rows}${metaRows}`;
     }
 
@@ -8177,8 +8023,7 @@
       const msg = panel.querySelector('.pcal-copywriter-msg');
       const headline = btn.dataset.headline;
       const row = btn.closest('.pcal-sched-row');
-      const dateInput = document.getElementById('pcalDateInput');
-      const dateStr = dateInput ? dateInput.value : null;
+      const dateStr = pcalCalOpenDate;
 
       btn.disabled = true;
       msg.textContent = '';

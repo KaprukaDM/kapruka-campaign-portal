@@ -100,6 +100,8 @@
 
 import { checkMedia, AI_FLAG_THRESHOLD } from '../_lib/ai-check.js';
 
+import { pickTime, provenHashtags, writeHashtags } from '../_lib/auto-schedule.js';
+
 const SHEET_NAME = 'Content Approval List';
 const GRAPH_VERSION = 'v21.0';
 const COL = {
@@ -650,6 +652,37 @@ async function fetchMetaScheduledFbPosts(env, year, month) {
   return { items, configured: true };
 }
 
+// Every sheet row for the Social Media Posts tab. Column J holds the posting
+// script's error note; a row still "Approved" an hour after its time (a day
+// for date-only rows) counts as failed too.
+export function listPosts(rows, now) {
+  return rows.filter(r => String(r[COL.CONTENT_ID] || '').trim()).map(r => {
+    const status = String(r[COL.STATUS] || '').trim();
+    let note = String(r[9] || '').trim();
+    const serial = r[COL.SCHEDULE_DATE];
+    const d = serialToDate(serial);
+    const grace = typeof serial === 'number' && serial % 1 === 0 ? 86400000 : 3600000;
+    const overdue = !!d && now - (d.getTime() - 330 * 60000) > grace;
+    let state = 'other';
+    if (status.indexOf('Posted') === 0) state = 'posted';
+    else if (status === 'Rejected') { state = 'failed'; note = note || 'Rejected'; }
+    else if (status === 'Approved') {
+      state = note || overdue ? 'failed' : 'pool';
+      if (overdue && !note) note = 'Past its time and not marked Posted';
+    }
+    return {
+      contentId: String(r[COL.CONTENT_ID]).trim(),
+      platform: String(r[COL.PLATFORM] || '').trim() || 'Meta',
+      page: String(r[COL.PAGE] || '').trim(),
+      mediaUrl: String(r[COL.MEDIA_URL] || '').split(',')[0].trim(),
+      text: String(r[COL.PRIMARY_TEXT] || ''),
+      at: d ? d.toISOString().slice(0, 16).replace('T', ' ') : '',
+      state,
+      note
+    };
+  });
+}
+
 // ── HTTP handlers ────────────────────────────────────────────────────────
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -665,6 +698,8 @@ export async function onRequestGet(context) {
     }
 
     const sheetRows = await sheetsGet(env, token, `${SHEET_NAME}!${READ_RANGE}`);
+
+    if (url.searchParams.get('all')) return json({ rows: listPosts(sheetRows, Date.now()) });
 
     const slotsFor = url.searchParams.get('slotsFor');
     if (slotsFor) {
@@ -756,10 +791,14 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   const { env, request } = context;
   try {
-    const { studioId, date, primaryText, mediaOrder, productName, slotIndex } = await request.json();
-    if (!studioId || !date) {
-      return json({ error: 'studioId and date are required' }, 400);
+    const body = await request.json();
+    const { studioId, primaryText, mediaOrder, productName, from, to } = body;
+    let { date, slotIndex } = body;
+    const pooled = !!(from && to); // posting pool: AI picks time and hashtags
+    if (!studioId || !(date || pooled)) {
+      return json({ error: 'studioId and a date range are required' }, 400);
     }
+    if (pooled && from > to) return json({ error: 'The "from" date is after the "to" date.' }, 400);
 
     const items = await supabaseQuery(`studio_calendar?id=eq.${encodeURIComponent(studioId)}`);
     if (!items.length) return json({ error: 'Studio Calendar item not found: ' + studioId }, 404);
@@ -774,6 +813,15 @@ export async function onRequestPost(context) {
     const contentId = `STU-${item.id}`;
     if (sheetRows.some(r => String(r[COL.CONTENT_ID] || '').trim() === contentId)) {
       return json({ error: 'This item has already been scheduled.' }, 409);
+    }
+
+    let history = [];
+    let testing = false;
+    if (pooled) {
+      history = await supabaseQuery('facebook_post_performance?order=created_time.desc&limit=1000');
+      const pick = pickTime({ history, from, to, now: Date.now(), availabilityFor: d => slotAvailability(sheetRows, d) });
+      if (!pick) return json({ error: `No free time left between ${from} and ${to}. Choose a wider range.` }, 409);
+      ({ date, slotIndex, testing } = pick);
     }
 
     // Slot the user actually picked in the UI. Omitted (older clients, or the
@@ -844,7 +892,12 @@ export async function onRequestPost(context) {
     // out as part of the actual published post (Content.gs posts column E
     // verbatim) — not a separate sheet-only column. '' when no Product Name
     // was given leaves Primary Text completely untouched.
-    const primaryTextTrimmed = String(primaryText || '').trim();
+    let primaryTextTrimmed = String(primaryText || '').trim();
+    // Leave captions that already carry hashtags alone.
+    if (pooled && (primaryTextTrimmed.match(/#[\p{L}\p{N}_]+/gu) || []).length < 3) {
+      const tags = await writeHashtags(env, primaryTextTrimmed, provenHashtags(history, Date.now()));
+      if (tags) primaryTextTrimmed += `\n\n${tags}`;
+    }
     const finalPrimaryText = whatsappLink ? insertLinkBeforeHashtags(primaryTextTrimmed, whatsappLink) : primaryTextTrimmed;
 
     // Column G gets the chosen date AND the chosen slot's time as one value:
@@ -876,7 +929,7 @@ export async function onRequestPost(context) {
     // stamp in column G.
     return json({
       ok: true, date, slot: slotLabel, slotIndex: chosenSlot, scheduledAt: scheduledStamp,
-      stacked: avail.stacking, studioSynced, stampFormatted
+      stacked: avail.stacking, studioSynced, stampFormatted, testing
     });
   } catch (e) {
     return json({ error: e.message }, 500);

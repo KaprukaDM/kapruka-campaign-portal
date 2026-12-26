@@ -14,7 +14,7 @@
 // access shape that predates this login system. See
 // sql/users_add_dashboard_view.sql for why these are kept apart.
 const DASHBOARD_VIEWS = ['none', 'studio_only', 'custom', 'full'];
-const DASH_TAB_KEYS = ['requests', 'content', 'studio', 'promos', 'hotproducts', 'departments', 'postingcal', 'seo', 'creativestrategy'];
+const DASH_TAB_KEYS = ['requests', 'content', 'studio', 'promos', 'hotproducts', 'departments', 'postingcal', 'social', 'seo', 'creativestrategy'];
 const cleanTabs = (v) => (Array.isArray(v) ? [...new Set(v.filter((k) => DASH_TAB_KEYS.includes(k)))] : []);
 import { readSession, hashPassword } from '../_lib/auth.js';
 import { sbSelect, sbInsert, sbUpdate, sbDelete } from '../_lib/supabase-admin.js';
