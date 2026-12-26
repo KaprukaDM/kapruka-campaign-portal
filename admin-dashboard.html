@@ -7244,6 +7244,11 @@
             : 'No AI label found. Videos are not judged by how they look.';
         const basic = r.basic ? '<br><b>Basic check only: it often misses AI images. Judge this one yourself.</b>' : '';
         box.innerHTML = `<div class="pcal-msg ${r.flagged ? 'err' : 'ok'}">${verdict} ${pcalEscapeHtml(r.reasons)}${basic}</div>`;
+        const keys = r.detectorKeys;
+        if (r.basic && keys) {
+          const seen = n => `${n}: ${keys[n] ? '✅ seen' : '❌ not seen'}`;
+          box.innerHTML += `<div class="pcal-hint">${seen('SIGHTENGINE_USER')} · ${seen('SIGHTENGINE_SECRET')}<br>Similar variable names found: ${pcalEscapeHtml(keys.similarNames.join(', ') || 'none')}</div>`;
+        }
       } catch (e) {
         box.innerHTML = `<div class="pcal-msg err">${pcalEscapeHtml(e.message)}</div>`;
       } finally {

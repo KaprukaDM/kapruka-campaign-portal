@@ -980,7 +980,13 @@ export async function onRequestPatch(context) {
         : mediaUrl.split(',').filter(Boolean);
       if (!urls.length) return json({ error: 'That folder has no images in it.' }, 422);
       const ai = await checkMedia(env, token, urls, isVideo);
-      return json({ ok: true, ...ai, visualChecked: !isVideo, threshold: AI_FLAG_THRESHOLD });
+      return json({ ok: true, ...ai, visualChecked: !isVideo, threshold: AI_FLAG_THRESHOLD,
+        // Which detector secrets this deployment can see. Names only, never values.
+        detectorKeys: {
+          SIGHTENGINE_USER: !!env.SIGHTENGINE_USER,
+          SIGHTENGINE_SECRET: !!env.SIGHTENGINE_SECRET,
+          similarNames: Object.keys(env).filter(k => /sight|engine/i.test(k)).map(k => JSON.stringify(k))
+        } });
     }
 
     // Reviewer says a flagged item is fine: back to Good to Go, check skipped.
