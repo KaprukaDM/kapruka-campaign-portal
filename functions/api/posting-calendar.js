@@ -232,7 +232,7 @@ function driveIdsToUrls(ids) {
 }
 
 // ── Supabase ─────────────────────────────────────────────────────────────
-async function supabaseQuery(endpoint, method = 'GET', body = null) {
+export async function supabaseQuery(endpoint, method = 'GET', body = null) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${endpoint}`, {
     method,
     headers: {
@@ -249,7 +249,7 @@ async function supabaseQuery(endpoint, method = 'GET', body = null) {
 }
 
 // ── Google OAuth refresh-token → access-token exchange ──────────────────────
-async function getAccessToken(env) {
+export async function getAccessToken(env) {
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -266,7 +266,7 @@ async function getAccessToken(env) {
 }
 
 // ── Sheets helpers ───────────────────────────────────────────────────────
-async function sheetsGet(env, token, range) {
+export async function sheetsGet(env, token, range) {
   const url = `${SHEETS_API}/${env.CONTENT_SHEET_ID}/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`;
   const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
   const body = await res.json();
@@ -290,7 +290,7 @@ async function sheetsAppend(env, token, range, values) {
 // sheetsAppend writes, so a formula or a typed value behaves identically on
 // both paths; the scheduled date+time goes through as a numeric serial, which
 // USER_ENTERED stores as-is — no locale date parsing involved.
-async function sheetsUpdate(env, token, range, values) {
+export async function sheetsUpdate(env, token, range, values) {
   const url = `${SHEETS_API}/${env.CONTENT_SHEET_ID}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
   const res = await fetch(url, {
     method: 'PUT',

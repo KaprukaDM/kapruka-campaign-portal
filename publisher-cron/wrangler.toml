@@ -1,0 +1,11 @@
+# Deploy once:  npx wrangler deploy
+# Then:         npx wrangler secret put PUBLISH_KEY
+name = "kapruka-post-publisher"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+PORTAL_URL = "https://kapruka-campaign-portal.pages.dev"
