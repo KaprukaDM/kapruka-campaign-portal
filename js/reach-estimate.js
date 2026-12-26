@@ -1,10 +1,12 @@
 // Reach estimate for the Posting Calendar: what similar past posts got.
 // rows = facebook_post_performance. Facebook is measured in views (its reach
-// column is mostly zero), Instagram in reach. Matches format, then time of day
-// (Sri Lanka time) when there are enough posts near that slot.
+// column is mostly zero), Instagram in reach. Uses the RECENT newest posts of
+// the same format: in a backtest that was closer than matching time of day or
+// product type. Time of day is only used to name the best slot.
 (function (root) {
   const SLOTS = [10, 12, 15, 18, 21];
   const MIN_POSTS = 20;
+  const RECENT = 20;
   const MIN_AGE_MS = 3 * 86400000; // newer posts are still collecting views
   const TYPES = { facebook: { image: ['photo', 'album'], video: ['video'] },
                   instagram: { image: ['feed'], video: ['reels'] } };
@@ -18,26 +20,26 @@
   const at = (sorted, q) => sorted[Math.round((sorted.length - 1) * q)];
   const sortedValues = list => list.map(p => p.value).sort((a, b) => a - b);
 
-  function estimateReach(rows, { platform, isVideo, slotHour, now }) {
+  function estimateReach(rows, { platform, isVideo, now }) {
     const types = TYPES[platform][isVideo ? 'video' : 'image'];
     const metric = platform === 'facebook' ? 'impressions' : 'reach';
     const posts = rows
       .filter(r => r.platform === platform && types.includes(r.post_type) && r[metric] != null
         && now - Date.parse(r.created_time) >= MIN_AGE_MS)
+      .sort((a, b) => Date.parse(b.created_time) - Date.parse(a.created_time))
       .map(r => ({ value: r[metric], slot: nearestSlot(r.created_time) }));
     if (posts.length < MIN_POSTS) return null;
 
-    const near = posts.filter(p => p.slot === slotHour);
-    const usedSlot = near.length >= MIN_POSTS;
-    const values = sortedValues(usedSlot ? near : posts);
+    const values = sortedValues(posts.slice(0, RECENT));
 
     let bestHour = null, bestMid = -1;
     for (const h of SLOTS) {
       const v = sortedValues(posts.filter(p => p.slot === h));
       if (v.length >= MIN_POSTS && at(v, 0.5) > bestMid) { bestHour = h; bestMid = at(v, 0.5); }
     }
-    return { low: at(values, 0.25), mid: at(values, 0.5), high: at(values, 0.75),
-      count: values.length, usedSlot, bestHour };
+    // Low to high covers the middle 80% of those posts.
+    return { low: at(values, 0.1), mid: at(values, 0.5), high: at(values, 0.9),
+      count: values.length, bestHour };
   }
 
   // Checklist score for a caption, updated as the user types. It measures good

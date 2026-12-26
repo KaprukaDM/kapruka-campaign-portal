@@ -7351,10 +7351,10 @@
           return `<div style="flex:1;min-width:180px;background:#fff;border-radius:10px;padding:10px 12px;">
             <div style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;">${label}</div>
             <div style="font-size:28px;font-weight:800;color:var(--primary-purple);">${e ? '~' + e.mid.toLocaleString() : '—'}</div>
-            <div style="font-size:12px;color:#555;">${e ? `Usually ${e.low.toLocaleString()} to ${e.high.toLocaleString()}` : 'Not enough past posts'}</div>
+            <div style="font-size:12px;color:#555;">${e ? `Likely between ${e.low.toLocaleString()} and ${e.high.toLocaleString()}` : 'Not enough past posts'}</div>
             ${e && e.bestHour !== null ? `<div style="font-size:12px;font-weight:700;">Best time: ${clock(e.bestHour)}</div>` : ''}
           </div>`;
-        }).join('') + `<div class="pcal-hint" style="width:100%;margin:0;">From past ${isVideo ? 'video' : 'image'} posts. It does not judge this picture or caption.</div>`;
+        }).join('') + `<div class="pcal-hint" style="width:100%;margin:0;">From your last 20 ${isVideo ? 'video' : 'image'} posts. A rough guide: it does not judge this picture or caption.</div>`;
       } catch (e) {
         pcalHistory = null;
         box.textContent = 'Estimate unavailable: ' + e.message;
