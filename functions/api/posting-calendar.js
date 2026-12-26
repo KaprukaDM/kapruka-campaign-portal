@@ -431,6 +431,18 @@ export function scheduleStamp(dateStr, slotIndex) {
   return `${pad2(d)}/${pad2(m)}/${y} ${pad2(slot.hour)}:${pad2(slot.minute)}:00`;
 }
 
+// Any "HH:MM" Sri Lanka time the user typed. Midnight is refused because the
+// sheet reads 00:00 as "date only". Returns { serial, stamp } or null.
+export function exactTime(dateStr, time) {
+  const parts = splitDateStr(dateStr);
+  const m = String(time || '').match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  if (!parts || !m || time === '00:00') return null;
+  const [y, mo, d] = parts;
+  const serial = (Date.UTC(y, mo - 1, d, Number(m[1]), Number(m[2])) - EXCEL_EPOCH_MS) / 86400000;
+  return { serial, stamp: `${pad2(d)}/${pad2(mo)}/${y} ${time}:00`,
+    past: (serial * 86400000 + EXCEL_EPOCH_MS) - 330 * 60000 <= Date.now() };
+}
+
 // Same stamp, rebuilt from a serial read back out of the sheet.
 export function serialToStamp(serial) {
   const d = serialToDate(serial);
@@ -545,6 +557,13 @@ export function assignSlots(rowsForDate) {
   return entries;
 }
 
+// "4:45 PM" for a stamp that is not one of the five slots, '' for date-only.
+function customTime(serial) {
+  const d = serialToDate(serial);
+  if (!d || (!d.getUTCHours() && !d.getUTCMinutes())) return '';
+  return `${d.getUTCHours() % 12 || 12}:${pad2(d.getUTCMinutes())} ${d.getUTCHours() < 12 ? 'AM' : 'PM'}`;
+}
+
 // Per-day occupancy for a whole month, for the calendar grid view. Slots come
 // from assignSlots() — explicit column-Q value where there is one, row-order
 // inference where there isn't.
@@ -573,7 +592,7 @@ export function monthOccupancy(rows, year, month) {
         page: String(row[COL.PAGE] || '').trim(),
         posted: st.indexOf('Posted') === 0,
         slotIndex: entry.slotIndex,
-        time: SLOT_LABELS[entry.slotIndex],
+        time: gSlot === null && customTime(row[COL.SCHEDULE_DATE]) || SLOT_LABELS[entry.slotIndex],
         scheduledStamp: gSlot === null ? null : serialToStamp(row[COL.SCHEDULE_DATE]),
         primaryText: String(row[COL.PRIMARY_TEXT] || '').trim(),
         mediaUrl: String(row[COL.MEDIA_URL] || '').trim(),
@@ -802,6 +821,10 @@ export async function onRequestPost(context) {
     const body = await request.json();
     const { studioId, primaryText, mediaOrder, productName, from, to } = body;
     let { date, slotIndex } = body;
+    const exact = body.time ? exactTime(date, body.time) : null;
+    if (body.time && (!exact || exact.past)) {
+      return json({ error: 'Pick a date and time in the future (not exactly midnight).' }, 400);
+    }
     const pooled = !!(from && to); // posting pool: AI picks time and hashtags
     if (!studioId || !(date || pooled)) {
       return json({ error: 'studioId and a date range are required' }, 400);
@@ -920,15 +943,15 @@ export async function onRequestPost(context) {
     // Column G gets the chosen date AND the chosen slot's time as one value:
     // "02/07/2026 21:00:00" in the cell. Built from the picked date's digits
     // plus the slot hour — no timezone step, so 9:00 PM stays on its own day.
-    const scheduledSerial = scheduleSerial(date, chosenSlot);
-    const scheduledStamp = scheduleStamp(date, chosenSlot);
+    const scheduledSerial = exact ? exact.serial : scheduleSerial(date, chosenSlot);
+    const scheduledStamp = exact ? exact.stamp : scheduleStamp(date, chosenSlot);
     if (scheduledSerial === null) return json({ error: `Invalid date "${date}".` }, 400);
 
     // A ContentID, B Platform, C MediaType, D MediaURL, E PrimaryText, F Page, G ScheduleDate,
     // H Status, I-P (existing columns, left blank here), Q Slot
     const appendRes = await sheetsAppend(env, token, `${SHEET_NAME}!A:Q`, [
       contentId, '', mediaType, mediaUrl, finalPrimaryText, page, scheduledSerial, 'Approved',
-      '', '', '', '', '', '', '', '', slotCellValue(chosenSlot)
+      '', '', '', '', '', '', '', '', exact ? '' : slotCellValue(chosenSlot)
     ]);
     const stampFormatted = await applyStampFormat(env, token, appendedRowNumber(appendRes));
     // Column R: Instagram's time. Column G stays Facebook's.
@@ -949,7 +972,7 @@ export async function onRequestPost(context) {
     // where row order would have put it; `scheduledAt` is the literal combined
     // stamp in column G.
     return json({
-      ok: true, date, slot: slotLabel, slotIndex: chosenSlot, scheduledAt: scheduledStamp,
+      ok: true, date, slot: exact ? body.time : slotLabel, slotIndex: chosenSlot, scheduledAt: scheduledStamp,
       stacked: avail.stacking, studioSynced, stampFormatted, testing,
       instagramAt: igSlot === null ? null : scheduleStamp(date, igSlot)
     });
@@ -964,7 +987,7 @@ export async function onRequestPost(context) {
 export async function onRequestPatch(context) {
   const { env, request } = context;
   try {
-    const { contentId, date, primaryText, slotIndex, releaseStudioId, checkStudioId } = await request.json();
+    const { contentId, date, primaryText, slotIndex, releaseStudioId, checkStudioId, time } = await request.json();
 
     // "Check image": report the AI score only. Nothing is written anywhere.
     if (checkStudioId) {
@@ -1027,6 +1050,20 @@ export async function onRequestPatch(context) {
     }
 
     if (!date) return json({ ok: true, primaryText });
+
+    // A post that had given up gets another go at its new time.
+    const failed = String(sheetRows[rowIdx][9] || '').match(/^Failed ((?:FB|IG|\+)+)/);
+    if (failed) await sheetsUpdate(env, token, `${SHEET_NAME}!J${sheetRowNumber}`, [`Retry ${failed[1]} 0: rescheduled`]);
+
+    if (time) {
+      const exact = exactTime(date, time);
+      if (!exact || exact.past) return json({ error: 'Pick a date and time in the future (not exactly midnight).' }, 400);
+      await sheetsUpdate(env, token, `${SHEET_NAME}!G${sheetRowNumber}`, [exact.serial]);
+      const stampFormatted = await applyStampFormat(env, token, sheetRowNumber);
+      await sheetsUpdate(env, token, `${SHEET_NAME}!Q${sheetRowNumber}`, ['']);
+      await sheetsUpdate(env, token, `${SHEET_NAME}!R${sheetRowNumber}`, ['']);
+      return json({ ok: true, date, scheduledAt: exact.stamp, stampFormatted });
+    }
 
     // Column G is written AFTER the slot is resolved below, because it now
     // carries the date and the time together — writing the date first would

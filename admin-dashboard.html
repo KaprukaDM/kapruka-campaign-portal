@@ -7142,8 +7142,57 @@
               <div class="pcal-snippet">${pcalEscapeHtml(r.text)}</div>
             </div>
             ${r.note ? `<div class="pcal-hint" style="color:#c62828;">${pcalEscapeHtml(r.note)}</div>` : ''}
+            ${['pool', 'failed'].includes(r.state) && r.note !== 'Rejected' ? `
+              <button type="button" class="btn" style="padding:4px 10px;font-size:11px;background:#eee;color:#333;margin-top:6px;" onclick="socialEdit(this, ${socialRows.indexOf(r)})">✏️ Edit</button>` : ''}
+            ${r.state === 'ready' ? `<button type="button" class="btn" style="padding:4px 10px;font-size:11px;background:#eee;color:#333;margin-top:6px;" onclick="switchTab('postingcal')">Schedule in Posting Calendar</button>` : ''}
           </div>`;
       }).join('') || '<div class="pcal-empty">Nothing here.</div>';
+    }
+
+    function socialEdit(btn, index) {
+      const r = socialRows[index];
+      const [date, time] = r.at.split(' ');
+      const form = document.createElement('div');
+      form.style.marginTop = '8px';
+      form.innerHTML = `
+        <textarea rows="5" style="width:100%;color:#111;background:#fff;">${pcalEscapeHtml(r.text)}</textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <input type="date" value="${pcalEscapeHtml(date || '')}"><input type="time" value="${pcalEscapeHtml(time === '00:00' ? '' : time || '')}">
+          <button type="button" class="btn btn-primary" style="padding:4px 12px;font-size:12px;">Save</button>
+          <button type="button" class="btn" style="padding:4px 12px;font-size:12px;background:#eee;color:#333;">Cancel</button>
+          <button type="button" class="btn" style="padding:4px 12px;font-size:12px;background:#fee2e2;color:#dc2626;">🗑️ Delete</button>
+        </div>
+        <div class="pcal-hint">Sri Lanka time.</div>`;
+      btn.replaceWith(form);
+      const text = form.querySelector('textarea');
+      const [dateInput, timeInput] = form.querySelectorAll('input');
+      const [save, cancel, remove] = form.querySelectorAll('button');
+      const before = { date: dateInput.value, time: timeInput.value, text: text.value };
+      const send = async (method, body) => {
+        save.disabled = remove.disabled = true;
+        try {
+          const res = await fetch('/api/posting-calendar', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          const data = await res.json();
+          if (!res.ok || data.error) throw new Error(data.error || 'Request failed');
+          await loadSocialPosts();
+        } catch (e) {
+          alert(e.message);
+          save.disabled = remove.disabled = false;
+        }
+      };
+      cancel.onclick = renderSocialPosts;
+      remove.onclick = () => { if (confirm(`Remove ${r.contentId} from the schedule?`)) send('DELETE', { contentId: r.contentId }); };
+      save.onclick = () => {
+        const body = { contentId: r.contentId };
+        if (text.value !== before.text) body.primaryText = text.value;
+        if (dateInput.value !== before.date || timeInput.value !== before.time) {
+          if (!dateInput.value || !timeInput.value) return alert('Fill both date and time.');
+          body.date = dateInput.value;
+          body.time = timeInput.value;
+        }
+        if (Object.keys(body).length === 1) return renderSocialPosts();
+        send('PATCH', body);
+      };
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -7490,6 +7539,12 @@
             <input type="date" id="pcalToInput" min="${todayStr}" aria-label="To date">
           </div>
           <div class="pcal-hint">AI picks the day, time and hashtags from past results, and sometimes tests another time.</div>
+          <label style="margin-top:12px;">Or post at an exact time</label>
+          <div style="display:flex;gap:8px;">
+            <input type="date" id="pcalExactDate" min="${todayStr}" aria-label="Exact date">
+            <input type="time" id="pcalExactTime" aria-label="Exact time (Sri Lanka)">
+          </div>
+          <div class="pcal-hint">Sri Lanka time. If filled, this is used instead of the date range.</div>
         </div>
         <div class="form-group">
           <label>Primary text</label>
@@ -7776,11 +7831,15 @@
     async function savePcalSchedule() {
       const from = document.getElementById('pcalFromInput').value;
       const to = document.getElementById('pcalToInput').value;
+      const date = document.getElementById('pcalExactDate').value;
+      const time = document.getElementById('pcalExactTime').value;
       const text = document.getElementById('pcalPrimaryText').value;
       const productName = document.getElementById('pcalProductName').value;
       const msg = document.getElementById('pcalMsg');
       if (!pcalSelected || !pcalSelected.studioId) { msg.innerHTML = '<div class="pcal-msg err">No post selected — click Refresh and pick a post again.</div>'; return; }
-      if (!from || !to) { msg.innerHTML = '<div class="pcal-msg err">Pick both dates.</div>'; return; }
+      const exact = !!(date || time);
+      if (exact && !(date && time)) { msg.innerHTML = '<div class="pcal-msg err">Fill both the exact date and time, or clear them.</div>'; return; }
+      if (!exact && (!from || !to)) { msg.innerHTML = '<div class="pcal-msg err">Pick a date range, or an exact time.</div>'; return; }
 
       const btn = document.getElementById('pcalSaveBtn');
       btn.disabled = true;
@@ -7789,7 +7848,7 @@
         const res = await fetch('/api/posting-calendar', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            studioId: pcalSelected.studioId, from, to, primaryText: text, productName,
+            studioId: pcalSelected.studioId, ...(exact ? { date, time } : { from, to }), primaryText: text, productName,
             mediaOrder: pcalSelected.isFolder ? pcalFolderOrder : undefined
           })
         });
@@ -7808,7 +7867,7 @@
         // confirmation quotes exactly what landed there.
         if (result.stampFormatted === false) warn += '<br>(Saved, but the cell\'s date+time format couldn\'t be applied — the stored value is correct, the cell may display it differently.)';
         const stamp = result.scheduledAt ? `${result.scheduledAt} (${result.slot})` : `${result.date} @ ${result.slot}`;
-        const okHtml = `<div class="pcal-msg ok">In the pool: AI set it for ${stamp}${result.instagramAt ? `, Instagram at ${result.instagramAt}` : ''}${result.testing ? ' (testing this time)' : ''}.${warn}</div>`;
+        const okHtml = `<div class="pcal-msg ok">In the pool: ${exact ? 'set' : 'AI set it'} for ${stamp}${result.instagramAt ? `, Instagram at ${result.instagramAt}` : ''}${result.testing ? ' (testing this time)' : ''}.${warn}</div>`;
         msg.innerHTML = okHtml;
         pcalSelected = null;
         await loadPostingCalendar();
