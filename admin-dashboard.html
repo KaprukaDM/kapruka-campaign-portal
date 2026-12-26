@@ -2594,6 +2594,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="js/supabase-api.js"></script>
+  <script src="js/reach-estimate.js"></script>
   <script src="js/promo-suggestions.js"></script>
   <script>
     // ═══════════════════════════════════════════════════════════
@@ -7129,6 +7130,60 @@
       }
     }
 
+    async function pcalCheckImage(btn) {
+      const id = pcalSelected.studioId;
+      const box = document.getElementById('pcalCheckResult');
+      btn.disabled = true;
+      box.innerHTML = '<div class="pcal-hint">Checking…</div>';
+      try {
+        const res = await fetch('/api/posting-calendar', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ checkStudioId: id })
+        });
+        const r = await res.json();
+        if (!res.ok || r.error) throw new Error(r.error || 'Check failed');
+        const verdict = r.flagged
+          ? `AI score ${r.score}%: saving will send this to AI Flagged.`
+          : r.visualChecked
+            ? `AI score ${r.score}%: passes (limit ${r.threshold}%).`
+            : 'No AI label found. Videos are not judged by how they look.';
+        box.innerHTML = `<div class="pcal-msg ${r.flagged ? 'err' : 'ok'}">${verdict} ${pcalEscapeHtml(r.reasons)}</div>`;
+      } catch (e) {
+        box.innerHTML = `<div class="pcal-msg err">${pcalEscapeHtml(e.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // Past results from Meta (facebook_post_performance, synced every 6 hours).
+    let pcalHistory = null;
+    async function renderPcalReach() {
+      const box = document.getElementById('pcalReach');
+      if (!box || !pcalSelected) return;
+      if (pcalSelected.page !== 'Kapruka') {
+        box.textContent = `📈 No estimate: there is no performance history for ${pcalSelected.page} yet.`;
+        return;
+      }
+      try {
+        pcalHistory = pcalHistory || supabaseQuery('facebook_post_performance?order=created_time.desc&limit=1000');
+        const rows = await pcalHistory;
+        const slotHour = [10, 12, 15, 18, 21][pcalSelectedSlot];
+        const isVideo = pcalSelected.contentType === 'Video';
+        const lines = [['Facebook views', 'facebook'], ['Instagram reach', 'instagram']].map(([label, platform]) => {
+          const e = estimateReach(rows, { platform, isVideo, slotHour, now: Date.now() });
+          if (!e) return `${label}: not enough past posts`;
+          const basis = e.usedSlot ? `${e.count} past posts around this time` : `${e.count} past posts, all times`;
+          const best = e.bestHour === null ? '' : ` Best time so far: ${e.bestHour > 12 ? e.bestHour - 12 + ' PM' : e.bestHour + (e.bestHour === 12 ? ' PM' : ' AM')}.`;
+          return `<b>${label}: about ${e.mid.toLocaleString()}</b> (usually ${e.low.toLocaleString()} to ${e.high.toLocaleString()}; ${basis}).${best}`;
+        });
+        box.innerHTML = `📈 Estimate for a ${isVideo ? 'video' : 'image'} post<br>${lines.join('<br>')}<br>Based on format and time only, not this image or caption.`;
+      } catch (e) {
+        pcalHistory = null;
+        box.textContent = 'Estimate unavailable: ' + e.message;
+      }
+    }
+
     // Priority filter for the Good-to-Go list. The priority itself comes
     // straight from the Studio Calendar row (studio_calendar.priority, with
     // campaign bookings forced to High — see the API), so what's filtered here
@@ -7296,10 +7351,13 @@
           <div><span class="pcal-detail-label">Media</span><span class="pcal-detail-value">${mediaRow}</span></div>
         </div>
         ${previewHtml ? `<div class="pcal-preview-box">${previewHtml}</div>` : ''}
+        <button type="button" class="btn" style="padding:6px 12px;font-size:12px;background:#FFF3E0;color:#E65100;" onclick="pcalCheckImage(this)">🔍 Check image</button>
+        <div id="pcalCheckResult"></div>
         <div class="form-group" style="margin-top:16px;">
           <label>Schedule date</label>
           <input type="date" id="pcalDateInput" min="${todayStr}">
           <div id="pcalSlotInfo"></div>
+          <div id="pcalReach" class="pcal-hint"></div>
         </div>
         <div class="form-group">
           <label>Primary text</label>
@@ -7317,6 +7375,7 @@
         <button class="btn btn-primary" id="pcalSaveBtn" onclick="savePcalSchedule()">Save schedule</button>
         <div id="pcalMsg"></div>`;
       document.getElementById('pcalDateInput').addEventListener('change', loadPcalSlots);
+      renderPcalReach();
       // A slot clicked on the calendar grid before any post was selected was
       // held; now there's a post to attach it to, so apply the held date and
       // let loadPcalSlots() re-check the slot and select it.
@@ -7654,6 +7713,7 @@
         ? `<div class="pcal-msg err" style="margin-top:8px;">${pcalEscapeHtml(notice)}</div>`
         : '';
       slotInfo.innerHTML = `<div class="pcal-slots" role="radiogroup" aria-label="Posting time slot">${html}</div><div class="pcal-hint">${hint}</div>${noticeHtml}`;
+      renderPcalReach();
     }
 
     function pickPcalSlot(index, refocus) {

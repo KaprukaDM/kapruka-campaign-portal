@@ -15,6 +15,11 @@ const PROMPT = `You review ad creatives for a Sri Lankan online shop before they
 Rate how much this image looks AI-generated ("AI slop"), from 0 to 100.
 Signs: waxy or plastic surfaces, impossible lighting or reflections, malformed hands, faces or objects,
 garbled or nonsense text, melted details, objects merging, an over-smooth synthetic look.
+Be strict with photorealistic ads, especially ones with people. Look closely for: skin, hair or fabric that is
+too smooth or too perfect; studio lighting on an everyday street scene; a person or product whose shadow,
+contact with the ground or scale does not fit the scene; small text (on clothing, labels, signs) that is
+not real words; jewellery, fingers or straps that bend or merge oddly. A polished image with several of
+these should score 50 or more even if nothing is obviously broken.
 A real photograph with normal retouching, a flat graphic design, or text overlaid on a real photo is NOT AI-generated.
 Respond as JSON: {"score": <integer 0-100>, "reasons": "<one short sentence naming what you saw>"}`;
 

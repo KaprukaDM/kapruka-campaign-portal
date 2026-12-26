@@ -98,7 +98,7 @@
 //  still works, `metaScheduled` just comes back empty.
 // ============================================================================
 
-import { checkMedia } from '../_lib/ai-check.js';
+import { checkMedia, AI_FLAG_THRESHOLD } from '../_lib/ai-check.js';
 
 const SHEET_NAME = 'Content Approval List';
 const GRAPH_VERSION = 'v21.0';
@@ -889,7 +889,24 @@ export async function onRequestPost(context) {
 export async function onRequestPatch(context) {
   const { env, request } = context;
   try {
-    const { contentId, date, primaryText, slotIndex, releaseStudioId } = await request.json();
+    const { contentId, date, primaryText, slotIndex, releaseStudioId, checkStudioId } = await request.json();
+
+    // "Check image": report the AI score only. Nothing is written anywhere.
+    if (checkStudioId) {
+      const items = await supabaseQuery(`studio_calendar?id=eq.${encodeURIComponent(checkStudioId)}`);
+      if (!items.length) return json({ error: 'Studio Calendar item not found: ' + checkStudioId }, 404);
+      let mediaUrl = items[0].content_link || items[0].reference_links || '';
+      if (!mediaUrl) return json({ error: 'This item has no media to check.' }, 422);
+      const token = await getAccessToken(env);
+      const folderId = driveFolderId(mediaUrl);
+      const isVideo = !folderId && detectContentType(items[0].content_details, mediaUrl) === 'Video';
+      const urls = folderId
+        ? driveIdsToUrls((await listDriveFolderImages(token, folderId)).map(f => f.id))
+        : mediaUrl.split(',').filter(Boolean);
+      if (!urls.length) return json({ error: 'That folder has no images in it.' }, 422);
+      const ai = await checkMedia(env, token, urls, isVideo);
+      return json({ ok: true, ...ai, visualChecked: !isVideo, threshold: AI_FLAG_THRESHOLD });
+    }
 
     // Reviewer says a flagged item is fine: back to Good to Go, check skipped.
     if (releaseStudioId) {
