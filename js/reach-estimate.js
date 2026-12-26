@@ -20,7 +20,7 @@
   const at = (sorted, q) => sorted[Math.round((sorted.length - 1) * q)];
   const sortedValues = list => list.map(p => p.value).sort((a, b) => a - b);
 
-  function estimateReach(rows, { platform, isVideo, now }) {
+  function baseEstimate(rows, { platform, isVideo, now }) {
     const types = TYPES[platform][isVideo ? 'video' : 'image'];
     const metric = platform === 'facebook' ? 'impressions' : 'reach';
     const posts = rows
@@ -41,6 +41,53 @@
     return { low: at(values, 0.1), mid: at(values, 0.5), high: at(values, 0.9),
       count: values.length, bestHour };
   }
+
+  // Estimated against real: each recent post is re-estimated using only what
+  // was known when it went out. If scaling by the last 10 misses would have
+  // been closer, that correction is applied to new estimates.
+  const middle = list => at([...list].sort((a, b) => a - b), 0.5);
+  function trackRecord(rows, { platform, isVideo, now }) {
+    const types = TYPES[platform][isVideo ? 'video' : 'image'];
+    const metric = platform === 'facebook' ? 'impressions' : 'reach';
+    const scored = rows
+      .filter(r => r.platform === platform && types.includes(r.post_type) && r[metric] > 0
+        && now - Date.parse(r.created_time) >= MIN_AGE_MS)
+      .sort((a, b) => Date.parse(b.created_time) - Date.parse(a.created_time))
+      .slice(0, 70)
+      .map(r => {
+        const t = Date.parse(r.created_time);
+        const e = baseEstimate(rows, { platform, isVideo, now: t });
+        return e && { t, estimated: e.mid, real: r[metric], caption: String(r.message || '').split('\n')[0] };
+      })
+      .filter(Boolean)
+      .reverse(); // oldest first
+    if (!scored.length) return null;
+    const factorFrom = list => (list.length >= 10 ? middle(list.slice(-10).map(x => x.real / x.estimated)) : 1);
+    const plain = [], corrected = [];
+    scored.forEach((s, i) => {
+      const known = scored.slice(0, i).filter(x => x.t <= s.t - MIN_AGE_MS);
+      if (known.length < 10) return;
+      plain.push(Math.abs(s.real - s.estimated) / s.real);
+      corrected.push(Math.abs(s.real - s.estimated * factorFrom(known)) / s.real);
+    });
+    const helps = plain.length >= 10 && middle(corrected) < middle(plain);
+    return {
+      factor: helps ? factorFrom(scored) : 1,
+      typicalMiss: plain.length ? Math.round(100 * middle(helps ? corrected : plain)) : null,
+      corrected: helps,
+      recent: scored.slice(-5).reverse(),
+    };
+  }
+
+  function estimateReach(rows, options) {
+    const e = baseEstimate(rows, options);
+    if (!e) return null;
+    const { factor } = trackRecord(rows, options) || { factor: 1 };
+    const scale = v => Math.round(v * factor);
+    return { ...e, low: scale(e.low), mid: scale(e.mid), high: scale(e.high) };
+  }
+
+  root.trackRecord = trackRecord;
 
   // Checklist score for a caption, updated as the user types. It measures good
   // habits, not predicted views.

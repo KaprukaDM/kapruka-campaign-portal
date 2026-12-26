@@ -2314,6 +2314,7 @@
             <span style="font-size:12px;font-weight:500;color:var(--primary-purple);cursor:pointer;" onclick="loadSocialPosts()">↻ Refresh</span>
           </h2>
           <div id="socialLearning" style="margin-bottom:14px;padding:12px;background:#faf7fd;border-radius:10px;font-size:12.5px;"></div>
+          <div id="socialAccuracy" style="margin-bottom:14px;padding:12px;background:#f4f9ff;border-radius:10px;font-size:12.5px;"></div>
           <div id="socialStates" class="pcal-filter"></div>
           <div id="socialPlatforms" class="pcal-filter"></div>
           <div id="socialList" style="display:flex;flex-direction:column;gap:10px;"></div>
@@ -7074,6 +7075,24 @@
     const SOCIAL_PLATFORMS = [['all', 'All platforms'], ['Meta', 'Facebook + Instagram'], ['TikTok', 'TikTok']];
     let socialRows = [], socialState = 'pool', socialPlatform = 'all';
 
+    async function loadAccuracy() {
+      const box = document.getElementById('socialAccuracy');
+      try {
+        const rows = await supabaseQuery('facebook_post_performance?order=created_time.desc&limit=1000');
+        const groups = [['Facebook image views', 'facebook', false], ['Instagram image reach', 'instagram', false],
+          ['Facebook video views', 'facebook', true], ['Instagram video reach', 'instagram', true]];
+        box.innerHTML = '<div style="font-weight:700;margin-bottom:6px;">🎯 Estimated vs real</div>' + groups.map(([label, platform, isVideo]) => {
+          const t = trackRecord(rows, { platform, isVideo, now: Date.now() });
+          if (!t || t.typicalMiss === null) return `<div>${label}: not enough posts yet</div>`;
+          return `<details style="margin-bottom:4px;"><summary><b>${label}</b>: usually off by ${t.typicalMiss}%${t.corrected ? ' (self-correction on)' : ''}</summary>
+            ${t.recent.map(p => `<div style="margin-left:14px;">${new Date(p.t).toLocaleDateString()} · estimated ${Math.round(p.estimated * t.factor).toLocaleString()} · real <b>${p.real.toLocaleString()}</b> · ${pcalEscapeHtml(p.caption.slice(0, 50))}</div>`).join('')}
+          </details>`;
+        }).join('') + '<div class="pcal-hint">Click a line to see the last five posts.</div>';
+      } catch (e) {
+        box.textContent = 'Accuracy unavailable: ' + e.message;
+      }
+    }
+
     async function loadLearning() {
       const box = document.getElementById('socialLearning');
       try {
@@ -7092,6 +7111,7 @@
 
     async function loadSocialPosts() {
       loadLearning();
+      loadAccuracy();
       const list = document.getElementById('socialList');
       list.innerHTML = '<div class="pcal-empty">Loading…</div>';
       try {
