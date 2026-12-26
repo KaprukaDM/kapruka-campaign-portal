@@ -1,8 +1,9 @@
 // AI-slop gate for the Posting Calendar. Two checks on every image/video:
 //   1. File metadata — the file itself declares it was made by generative AI
 //      (IPTC "trainedAlgorithmicMedia", which C2PA manifests also carry).
-//   2. Visual score — a vision model rates 0-100 how AI-generated an image
-//      looks. This is a judgement, not proof; a reviewer can override it.
+//   2. Visual score 0-100 — from the Sightengine AI-image detector when the
+//      SIGHTENGINE_USER / SIGHTENGINE_SECRET secrets are set, otherwise a much
+//      weaker vision-model guess. Neither is proof; a reviewer can override.
 // Videos get check 1 only.
 
 export const AI_FLAG_THRESHOLD = 50;
@@ -11,17 +12,15 @@ const AI_MARKER = /trainedAlgorithmicMedia/i; // also matches compositeWith...
 const HEAD_BYTES = 512 * 1024;
 const TAIL_BYTES = 256 * 1024;
 
-const PROMPT = `You review ad creatives for a Sri Lankan online shop before they are published.
-Rate how much this image looks AI-generated ("AI slop"), from 0 to 100.
-Signs: waxy or plastic surfaces, impossible lighting or reflections, malformed hands, faces or objects,
-garbled or nonsense text, melted details, objects merging, an over-smooth synthetic look.
-Be strict with photorealistic ads, especially ones with people. Look closely for: skin, hair or fabric that is
-too smooth or too perfect; studio lighting on an everyday street scene; a person or product whose shadow,
-contact with the ground or scale does not fit the scene; small text (on clothing, labels, signs) that is
-not real words; jewellery, fingers or straps that bend or merge oddly. A polished image with several of
-these should score 50 or more even if nothing is obviously broken.
-A real photograph with normal retouching, a flat graphic design, or text overlaid on a real photo is NOT AI-generated.
-Respond as JSON: {"score": <integer 0-100>, "reasons": "<one short sentence naming what you saw>"}`;
+// Fallback only, used when no detector is configured. A general vision model is
+// weak at this, so its result is labelled "basic" wherever it is shown.
+const PROMPT = `You are checking whether an ad image was generated or composited with AI.
+Current image generators often leave no obvious flaws, so a clean, polished look is not evidence of a real photo.
+First inspect and write down what you see: small text, hands and jewellery, straps and edges where objects meet,
+shadows and ground contact, relative scale, skin and fabric texture, backgrounds.
+Then give the probability from 0 to 100 that generative AI made or changed the picture itself
+(text, logos and price badges laid on top do not count). Use the whole range and do not default to a low number.
+Respond as JSON in this order: {"reasons": "<one or two sentences of what you saw>", "score": <integer 0-100>}`;
 
 async function readRange(token, id, range) {
   let res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, {
@@ -54,7 +53,7 @@ async function visualScore(env, imageUrl) {
       model: env.OPENAI_MODEL || 'gpt-4o',
       messages: [{ role: 'user', content: [
         { type: 'text', text: PROMPT },
-        { type: 'image_url', image_url: { url: imageUrl } },
+        { type: 'image_url', image_url: { url: imageUrl, detail: 'high' } },
       ] }],
       response_format: { type: 'json_object' },
       temperature: 0,
@@ -65,7 +64,27 @@ async function visualScore(env, imageUrl) {
   const out = JSON.parse(body.choices?.[0]?.message?.content || '{}');
   const score = Number(out.score);
   if (!Number.isFinite(score)) throw new Error('Vision model returned no score');
-  return { score: Math.max(0, Math.min(100, Math.round(score))), reasons: String(out.reasons || '') };
+  return { score: Math.max(0, Math.min(100, Math.round(score))), reasons: String(out.reasons || ''), basic: true };
+}
+
+async function detectorScore(env, imageUrl) {
+  const image = await fetch(imageUrl);
+  if (!image.ok || /text\/html/.test(image.headers.get('content-type') || '')) {
+    throw new Error('Could not read the image. Check it is shared with anyone who has the link');
+  }
+  const form = new FormData();
+  form.set('media', await image.blob(), 'image.jpg');
+  form.set('models', 'genai');
+  form.set('api_user', env.SIGHTENGINE_USER);
+  form.set('api_secret', env.SIGHTENGINE_SECRET);
+  const res = await fetch('https://api.sightengine.com/1.0/check.json', { method: 'POST', body: form });
+  const body = await res.json();
+  const p = body.type?.ai_generated;
+  if (body.status !== 'success' || typeof p !== 'number') {
+    throw new Error(`AI detector: ${body.error?.message || 'no score returned'}`);
+  }
+  const score = Math.round(p * 100);
+  return { score, reasons: `The detector puts the chance of AI at ${score}%.` };
 }
 
 const driveId = url => (String(url).match(/\/file\/d\/([\w-]+)/) || String(url).match(/[?&]id=([\w-]+)/) || [])[1];
@@ -79,8 +98,10 @@ export async function checkMedia(env, token, urls, isVideo) {
       return { score: 100, reasons: 'The file is labelled as made with generative AI.' };
     }
     if (isVideo) return { score: 0, reasons: '' };
-    if (!env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY secret is missing');
-    return visualScore(env, id ? `https://drive.google.com/thumbnail?id=${id}&sz=w1000` : url);
+    const imageUrl = id ? `https://drive.google.com/thumbnail?id=${id}&sz=w1600` : url;
+    if (env.SIGHTENGINE_USER && env.SIGHTENGINE_SECRET) return detectorScore(env, imageUrl);
+    if (!env.OPENAI_API_KEY) throw new Error('No AI detector or OpenAI key is configured');
+    return visualScore(env, imageUrl);
   }));
   const worst = results.reduce((a, b) => (b.score > a.score ? b : a), { score: 0, reasons: '' });
   return { ...worst, flagged: worst.score >= AI_FLAG_THRESHOLD };

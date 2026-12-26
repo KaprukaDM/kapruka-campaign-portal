@@ -44,6 +44,11 @@
   // habits, not predicted views.
   function scoreCaption(text) {
     const body = String(text || '').trim();
+    // No score for nothing, or for the studio's notes to the designer.
+    if (!body) return { score: null, fixes: [], why: 'Write a caption to get a score.' };
+    if (/product\s*id|make sure|strictly|guideline|\d\s*px\b/i.test(body)) {
+      return { score: null, fixes: [], why: 'This is design notes, not a caption. Replace it, or use Copywriter.' };
+    }
     const first = body.split('\n')[0] || '';
     const checks = [
       [25, first.length >= 15 && first.length <= 90, 'Open with one short line (15 to 90 characters)'],
@@ -51,7 +56,7 @@
       [15, (body.match(/#[\p{L}\p{N}_]+/gu) || []).length >= 3, 'Add 3 or more hashtags (the pool adds them for you)'],
       [15, /\p{Extended_Pictographic}/u.test(body), 'Add an emoji or two'],
       [15, body.length >= 40 && body.length <= 500, 'Keep the caption between 40 and 500 characters'],
-      [10, !/product\s*id|make sure|logo|strictly|guideline|\bpx\b/i.test(body), 'Remove design notes and product IDs: they would be published'],
+      [10, !/(.)\1{5,}/u.test(body), 'Remove long runs of repeated characters'],
     ];
     return { score: checks.reduce((n, c) => n + (c[1] ? c[0] : 0), 0), fixes: checks.filter(c => !c[1]).map(c => c[2]) };
   }

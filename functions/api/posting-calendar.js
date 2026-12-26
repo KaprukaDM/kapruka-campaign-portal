@@ -100,7 +100,7 @@
 
 import { checkMedia, AI_FLAG_THRESHOLD } from '../_lib/ai-check.js';
 
-import { pickTime, provenHashtags, writeHashtags } from '../_lib/auto-schedule.js';
+import { pickTime, learningSummary, provenHashtags, writeHashtags } from '../_lib/auto-schedule.js';
 
 const SHEET_NAME = 'Content Approval List';
 const GRAPH_VERSION = 'v21.0';
@@ -114,7 +114,7 @@ const COL = {
   SLOT: 16
 };
 // Every sheet read needs column Q now, not just A:H.
-const READ_RANGE = 'A2:Q';
+const READ_RANGE = 'A2:R';
 const WHATSAPP_NUMBER = '94711222002';
 
 // Builds the raw wa.me customer-inquiry link for a product (the actual
@@ -660,14 +660,17 @@ export function listPosts(rows, now) {
     const status = String(r[COL.STATUS] || '').trim();
     let note = String(r[9] || '').trim();
     const serial = r[COL.SCHEDULE_DATE];
+    // A row with a later Instagram time (column R) is not overdue before it.
     const d = serialToDate(serial);
+    const last = typeof r[17] === 'number' && r[17] > serial ? serialToDate(r[17]) : d;
     const grace = typeof serial === 'number' && serial % 1 === 0 ? 86400000 : 3600000;
-    const overdue = !!d && now - (d.getTime() - 330 * 60000) > grace;
+    const overdue = !!d && now - (last.getTime() - 330 * 60000) > grace;
     let state = 'other';
     if (status.indexOf('Posted') === 0) state = 'posted';
     else if (status === 'Rejected') { state = 'failed'; note = note || 'Rejected'; }
     else if (status === 'Approved') {
-      state = note || overdue ? 'failed' : 'pool';
+      // "Retry X 0" = waiting for that platform's time, not a failure.
+      state = overdue || (note && !/^Retry \S+ 0:/.test(note)) ? 'failed' : 'pool';
       if (overdue && !note) note = 'Past its time and not marked Posted';
     }
     return {
@@ -700,6 +703,11 @@ export async function onRequestGet(context) {
     const sheetRows = await sheetsGet(env, token, `${SHEET_NAME}!${READ_RANGE}`);
 
     if (url.searchParams.get('all')) return json({ rows: listPosts(sheetRows, Date.now()) });
+
+    if (url.searchParams.get('learning')) {
+      const history = await supabaseQuery('facebook_post_performance?order=created_time.desc&limit=1000');
+      return json(learningSummary(history, Date.now()));
+    }
 
     const slotsFor = url.searchParams.get('slotsFor');
     if (slotsFor) {
@@ -817,11 +825,20 @@ export async function onRequestPost(context) {
 
     let history = [];
     let testing = false;
+    let igSlot = null; // Instagram's own time the same day, when it differs
     if (pooled) {
       history = await supabaseQuery('facebook_post_performance?order=created_time.desc&limit=1000');
-      const pick = pickTime({ history, from, to, now: Date.now(), availabilityFor: d => slotAvailability(sheetRows, d) });
+      const format = detectContentType(item.content_details, item.content_link || item.reference_links || '') === 'Video' ? 'video' : 'image';
+      const choose = { history, format, now: Date.now(), random: Math.random,
+        availabilityFor: d => slotAvailability(sheetRows, d) };
+      const pick = pickTime({ ...choose, from, to, platform: 'facebook' });
       if (!pick) return json({ error: `No free time left between ${from} and ${to}. Choose a wider range.` }, 409);
       ({ date, slotIndex, testing } = pick);
+      // Only the portal publisher can post the two at different times.
+      if (env.PUBLISH_ENABLED === 'true') {
+        const ig = pickTime({ ...choose, from: date, to: date, platform: 'instagram' });
+        if (ig && ig.slotIndex !== slotIndex) igSlot = ig.slotIndex;
+      }
     }
 
     // Slot the user actually picked in the UI. Omitted (older clients, or the
@@ -914,6 +931,10 @@ export async function onRequestPost(context) {
       '', '', '', '', '', '', '', '', slotCellValue(chosenSlot)
     ]);
     const stampFormatted = await applyStampFormat(env, token, appendedRowNumber(appendRes));
+    // Column R: Instagram's time. Column G stays Facebook's.
+    if (igSlot !== null) {
+      await sheetsUpdate(env, token, `${SHEET_NAME}!R${appendedRowNumber(appendRes)}`, [scheduleSerial(date, igSlot)]);
+    }
 
     // Sheet append is the critical step (it's what the posting bot reads) — if this
     // status update fails, don't fail the whole request, just flag it in the response.
@@ -929,7 +950,8 @@ export async function onRequestPost(context) {
     // stamp in column G.
     return json({
       ok: true, date, slot: slotLabel, slotIndex: chosenSlot, scheduledAt: scheduledStamp,
-      stacked: avail.stacking, studioSynced, stampFormatted, testing
+      stacked: avail.stacking, studioSynced, stampFormatted, testing,
+      instagramAt: igSlot === null ? null : scheduleStamp(date, igSlot)
     });
   } catch (e) {
     return json({ error: e.message }, 500);
@@ -1042,6 +1064,8 @@ export async function onRequestPatch(context) {
     await sheetsUpdate(env, token, `${SHEET_NAME}!G${sheetRowNumber}`, [scheduledSerial]);
     const stampFormatted = await applyStampFormat(env, token, sheetRowNumber);
     await sheetsUpdate(env, token, `${SHEET_NAME}!Q${sheetRowNumber}`, [slotCellValue(chosenSlot)]);
+    // A moved post goes out to both platforms at the new time.
+    await sheetsUpdate(env, token, `${SHEET_NAME}!R${sheetRowNumber}`, ['']);
 
     return json({
       ok: true, date, slot: SLOT_LABELS[chosenSlot], slotIndex: chosenSlot,

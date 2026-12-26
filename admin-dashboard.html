@@ -2313,6 +2313,7 @@
           <h2 style="display:flex;justify-content:space-between;align-items:center;">📱 Social Media Posts
             <span style="font-size:12px;font-weight:500;color:var(--primary-purple);cursor:pointer;" onclick="loadSocialPosts()">↻ Refresh</span>
           </h2>
+          <div id="socialLearning" style="margin-bottom:14px;padding:12px;background:#faf7fd;border-radius:10px;font-size:12.5px;"></div>
           <div id="socialStates" class="pcal-filter"></div>
           <div id="socialPlatforms" class="pcal-filter"></div>
           <div id="socialList" style="display:flex;flex-direction:column;gap:10px;"></div>
@@ -7073,7 +7074,24 @@
     const SOCIAL_PLATFORMS = [['all', 'All platforms'], ['Meta', 'Facebook + Instagram'], ['TikTok', 'TikTok']];
     let socialRows = [], socialState = 'pool', socialPlatform = 'all';
 
+    async function loadLearning() {
+      const box = document.getElementById('socialLearning');
+      try {
+        const d = await (await fetch('/api/posting-calendar?learning=1')).json();
+        if (d.error) throw new Error(d.error);
+        const show = g => `${g.name} (${g.vsTypical >= 0 ? '+' : ''}${g.vsTypical}%, ${g.posts} posts)`;
+        box.innerHTML = `<div style="font-weight:700;margin-bottom:6px;">🧠 What it has learned</div>
+          ${d.stale ? '<div style="color:#c62828;font-weight:700;">⚠️ No new Meta results for over a day, so it is not learning. Check the Facebook sync.</div>' : ''}
+          ${d.platforms.map(p => `<div style="margin-bottom:4px;"><b>${p.platform === 'facebook' ? 'Facebook' : 'Instagram'}</b> (${p.posts} posts): best times ${p.times.slice(0, 2).map(show).join(', ') || '—'}; best days ${p.days.slice(0, 2).map(show).join(', ') || '—'}</div>`).join('')}
+          <div>Strong hashtags: ${d.hashtags.map(h => pcalEscapeHtml(h.tag)).join(' ') || '—'}</div>
+          <div class="pcal-hint">Last Meta update: ${d.lastSync ? new Date(d.lastSync).toLocaleString() : 'never'}. Percentages compare with a typical post.</div>`;
+      } catch (e) {
+        box.textContent = 'Learning summary unavailable: ' + e.message;
+      }
+    }
+
     async function loadSocialPosts() {
+      loadLearning();
       const list = document.getElementById('socialList');
       list.innerHTML = '<div class="pcal-empty">Loading…</div>';
       try {
@@ -7224,7 +7242,8 @@
           : r.visualChecked
             ? `AI score ${r.score}%: passes (limit ${r.threshold}%).`
             : 'No AI label found. Videos are not judged by how they look.';
-        box.innerHTML = `<div class="pcal-msg ${r.flagged ? 'err' : 'ok'}">${verdict} ${pcalEscapeHtml(r.reasons)}</div>`;
+        const basic = r.basic ? '<br><b>Basic check only: it often misses AI images. Judge this one yourself.</b>' : '';
+        box.innerHTML = `<div class="pcal-msg ${r.flagged ? 'err' : 'ok'}">${verdict} ${pcalEscapeHtml(r.reasons)}${basic}</div>`;
       } catch (e) {
         box.innerHTML = `<div class="pcal-msg err">${pcalEscapeHtml(e.message)}</div>`;
       } finally {
@@ -7236,7 +7255,11 @@
       const box = document.getElementById('pcalCopyScore');
       const text = document.getElementById('pcalPrimaryText');
       if (!box || !text) return;
-      const { score, fixes } = scoreCaption(text.value);
+      const { score, fixes, why } = scoreCaption(text.value);
+      if (score === null) {
+        box.innerHTML = `<div style="font-weight:700;">Caption score: —</div><div style="font-size:12px;color:#555;">${pcalEscapeHtml(why)}</div>`;
+        return;
+      }
       const colour = score >= 80 ? '#137333' : score >= 50 ? '#b45309' : '#c62828';
       box.innerHTML = `<div style="font-weight:700;">Caption score: <span style="font-size:22px;color:${colour};">${score}/100</span></div>
         ${fixes.map(f => `<div style="font-size:12px;color:#555;">• ${pcalEscapeHtml(f)}</div>`).join('')}`;
@@ -7780,7 +7803,7 @@
         // confirmation quotes exactly what landed there.
         if (result.stampFormatted === false) warn += '<br>(Saved, but the cell\'s date+time format couldn\'t be applied — the stored value is correct, the cell may display it differently.)';
         const stamp = result.scheduledAt ? `${result.scheduledAt} (${result.slot})` : `${result.date} @ ${result.slot}`;
-        const okHtml = `<div class="pcal-msg ok">In the pool: AI set it for ${stamp}${result.testing ? ' (testing this time)' : ''}.${warn}</div>`;
+        const okHtml = `<div class="pcal-msg ok">In the pool: AI set it for ${stamp}${result.instagramAt ? `, Instagram at ${result.instagramAt}` : ''}${result.testing ? ' (testing this time)' : ''}.${warn}</div>`;
         msg.innerHTML = okHtml;
         pcalSelected = null;
         await loadPostingCalendar();

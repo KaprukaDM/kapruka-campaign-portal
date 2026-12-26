@@ -39,14 +39,37 @@ export function datesBetween(from, to) {
   return out;
 }
 
-// availabilityFor(date) -> the calendar's slotAvailability result.
-// Returns { date, slotIndex, testing } or null when the range has no free slot.
-export function pickTime({ history, from, to, availabilityFor, now, random = Math.random }) {
-  const posts = relativeResults(history, now).map(r => ({ slot: slotOf(r.created_time), result: r.result }));
-  const stats = SLOT_HOURS.map((_, i) => {
-    const list = posts.filter(p => p.slot === i).map(p => p.result);
-    return { count: list.length, score: median(list) };
+const FORMATS = { image: ['photo', 'album', 'feed'], video: ['video', 'reels'] };
+const RECENT_MS = 45 * 86400000; // recent posts count twice: habits change
+const PRIOR = 20; // a time or day with few posts is pulled towards "typical"
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+const weekdayOf = date => new Date(date + 'T00:00:00Z').getUTCDay();
+const group = list => ({ count: list.length, score: (list.length * median(list) + PRIOR) / (list.length + PRIOR) });
+
+// What past posts of one platform (and format, if there are enough) say about
+// each time slot and weekday.
+function learnedFrom(history, now, platform, format) {
+  let posts = relativeResults(history, now).filter(r => !platform || r.platform === platform);
+  const same = posts.filter(r => FORMATS[format]?.includes(r.post_type));
+  if (same.length >= 40) posts = same;
+  const weighted = posts.flatMap(r => {
+    const p = { slot: slotOf(r.created_time), result: r.result,
+      day: new Date(Date.parse(r.created_time) + LK_MS).getUTCDay() };
+    return now - Date.parse(r.created_time) <= RECENT_MS ? [p, p] : [p];
   });
+  return {
+    posts: posts.length,
+    slots: SLOT_HOURS.map((_, i) => group(weighted.filter(p => p.slot === i).map(p => p.result))),
+    days: WEEKDAYS.map((_, d) => group(weighted.filter(p => p.day === d).map(p => p.result))),
+  };
+}
+
+// availabilityFor(date) -> the calendar's slotAvailability result.
+// Factors: platform, image or video, time of day, weekday, recent results, and
+// how full the day already is. Returns { date, slotIndex, testing } or null.
+export function pickTime({ history, from, to, availabilityFor, now, platform, format, random = Math.random }) {
+  const learned = learnedFrom(history, now, platform, format);
 
   const free = [];
   for (const date of datesBetween(from, to)) {
@@ -60,11 +83,26 @@ export function pickTime({ history, from, to, availabilityFor, now, random = Mat
 
   const testing = random() < EXPLORE_RATE;
   const rank = testing
-    ? c => -stats[c.slotIndex].count
-    : c => stats[c.slotIndex].score;
-  // Ties: the emptier day first (spreads the pool), then the earlier date.
-  free.sort((a, b) => rank(b) - rank(a) || a.busy - b.busy || a.date.localeCompare(b.date));
+    ? c => -learned.slots[c.slotIndex].count
+    : c => learned.slots[c.slotIndex].score * learned.days[weekdayOf(c.date)].score * (1 - 0.05 * c.busy);
+  free.sort((a, b) => rank(b) - rank(a) || a.date.localeCompare(b.date));
   return { date: free[0].date, slotIndex: free[0].slotIndex, testing };
+}
+
+// What the learner currently believes, for the panel on the portal.
+export function learningSummary(history, now) {
+  const platforms = ['facebook', 'instagram'].map(platform => {
+    const l = learnedFrom(history, now, platform);
+    const rank = (list, names) => list.map((g, i) => ({ name: names[i], posts: g.count, vsTypical: Math.round((g.score - 1) * 100) }))
+      .filter(g => g.posts > 0).sort((a, b) => b.vsTypical - a.vsTypical);
+    return { platform, posts: l.posts,
+      times: rank(l.slots, ['10 AM', '12 PM', '3 PM', '6 PM', '9 PM']),
+      days: rank(l.days, WEEKDAYS) };
+  });
+  const newest = history.reduce((m, r) => Math.max(m, Date.parse(r.synced_at || r.created_time) || 0), 0);
+  return { platforms, hashtags: provenHashtags(history, now).slice(0, 12),
+    lastSync: newest ? new Date(newest).toISOString() : null,
+    stale: !newest || now - newest > 24 * 3600000 };
 }
 
 // Hashtags that past posts with above-typical results used.

@@ -13,7 +13,7 @@ import { publishFacebook, publishInstagram, directUrl } from '../_lib/meta-publi
 import { writeHashtags } from '../_lib/auto-schedule.js';
 import { getAccessToken, sheetsGet, sheetsUpdate } from './posting-calendar.js';
 
-const RANGE = 'Content Approval List!A2:Q';
+const RANGE = 'Content Approval List!A2:R';
 const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
 const LK_MS = 330 * 60000;
 const WINDOW_MS = 6 * 3600000; // older than this is never posted automatically
@@ -29,11 +29,15 @@ export function duePosts(rows, now) {
     const serial = r[6];
     if (String(r[7] || '').trim() !== 'Approved' || typeof serial !== 'number' || serial % 1 === 0) return null;
     if (String(r[1] || '').trim() === 'TikTok') return null;
-    const at = EXCEL_EPOCH_MS + Math.round(serial * 86400) * 1000 - LK_MS;
-    if (at > now || now - at > WINDOW_MS) return null;
+    const toMs = v => EXCEL_EPOCH_MS + Math.round(v * 86400) * 1000 - LK_MS;
+    // Column G is Facebook's time; column R, when set, is Instagram's.
+    const times = { FB: toMs(serial), IG: toMs(typeof r[17] === 'number' ? r[17] : serial) };
     const note = String(r[9] || '').trim();
     const retry = note.match(/^Retry ((?:FB|IG|\+)+) (\d)/);
     if (note && !retry) return null; // claimed, failed for good, or left by the old script
+    const owed = retry ? retry[1].split('+') : ['FB', 'IG'];
+    const ready = owed.filter(n => times[n] <= now && now - times[n] <= WINDOW_MS);
+    if (!ready.length) return null;
     return {
       contentId: String(r[0] || '').trim(),
       platform: String(r[1] || '').trim() || 'Meta',
@@ -41,7 +45,8 @@ export function duePosts(rows, now) {
       isVideo: String(r[2] || '').trim() === 'Video',
       text: String(r[4] || ''),
       page: String(r[5] || '').trim(),
-      owed: retry ? retry[1].split('+') : ['FB', 'IG'],
+      owed: ready,
+      later: owed.filter(n => times[n] > now),
       tries: retry ? Number(retry[2]) : 0,
     };
   }).filter(p => p && p.contentId && p.urls.length);
@@ -77,10 +82,13 @@ export async function publishOne(env, token, post, page, sleep) {
     catch (e) { failed.push({ name, error: e.message }); }
   }
   let status = null, note;
+  const later = page.instagramId ? post.later : post.later.filter(n => n !== 'IG');
   if (failed.length) {
-    const owed = failed.map(f => f.name).join('+');
+    const owed = [...failed.map(f => f.name), ...later].join('+');
     const tries = post.tries + 1;
     note = `${tries < MAX_TRIES ? `Retry ${owed} ${tries}` : `Failed ${owed}`}: ${failed[0].error}`.slice(0, 300);
+  } else if (later.length) {
+    note = `Retry ${later.join('+')} 0: ${done.join(' ')} posted, waiting for its own time`;
   } else if (post.platform === 'Both') {
     note = 'Facebook and Instagram posted. TikTok is not posted by the portal.';
   } else {
