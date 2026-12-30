@@ -52,6 +52,18 @@ const TOOLS = {
   sithiji: [{ label: 'Sithiji', url: 'https://pricelens.lanka.info/sithiji/' }],
   'facebook-ads': [{ label: 'Facebook Ads Tool', url: 'https://pricelens.lanka.info/facebook/' }],
   posting: [{ label: 'Social Poster', url: 'https://pricelens.lanka.info/posting/' }],
+  // Hosted staff tools on pricelens.lanka.info — open links, no portal gate
+  // (added 2026-12-30; grant list in sql/tools_add_hosted_tools.sql).
+  tharushi: [{ label: 'Tharushi', url: 'https://pricelens.lanka.info/tharushi/' }],
+  metafix: [{ label: 'SEO Fix Dashboard', url: 'https://pricelens.lanka.info/metafix/' }],
+  backlinks: [{ label: 'Backlink Manager', url: 'https://pricelens.lanka.info/backlinks/' }],
+  opportunity: [{ label: 'Opportunity Tool', url: 'https://pricelens.lanka.info/opportunity/' }],
+  searcheverywhere: [{ label: 'Search Everywhere', url: 'https://pricelens.lanka.info/searcheverywhere/' }],
+  'pc-followup': [{ label: 'Partner Follow-up', url: 'https://pricelens.lanka.info/pc-followup/' }],
+  reputation: [{ label: 'Social Listening', url: 'https://pricelens.lanka.info/reputation/' }],
+  complaints: [{ label: 'Complaints Dashboard', url: 'https://pricelens.lanka.info/complaints/' }],
+  fbpost: [{ label: 'Post to Sales Monitor', url: 'https://pricelens.lanka.info/fbpost/' }],
+  partnerpromotion: [{ label: 'Partner Promo Tool', url: 'https://pricelens.lanka.info/partnerpromotion/' }],
 };
 
 // Tools whose card should ask which link to open instead of opening the first one.
